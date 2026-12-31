@@ -268,6 +268,7 @@ su -c 'touch /data/adb/modules/phdroid/remove'
 | `Build hummer phDroid (upstream 9f65632)` | `build-hummer-upstream.yml` | 固定内核输入（`config/hummer_config.gz`），复现旧环境 |
 | `[phDroid] Repackage normal/safe` | `repackage-upstream.yml` | 不重编，只改 `module/` 或 WebUI 后重打包 |
 | `Build native PID` | `native.yml` | 只验证 `src/native` 的 PID 后端能否编译 |
+| **`[phDroid] Build yunluo (Redmi Pad, MT8781 5.10) + extras`** | `build-yunluo.yml` | Redmi Pad / yunluo（MT8781, Android 12, 5.10.101）构建 |
 
 ### 4.2 输入
 
@@ -318,6 +319,7 @@ gh workflow run build-hummer-ota-manifest.yml \
 | 基础版 | `phdroid-ota-<run_id>` | `phDroid-v2.0.0-hummer.zip` |
 | 固定内核版 | `phdroid-upstream-<run_id>` | 同上 |
 | 重打包 | `phdroid-upstream-safe-<run_id>` / normal | 按 `safe_mode` 命名 |
+| yunluo 构建 | `phdroid-yunluo-<run_id>` | `phDroid-v2.1.0-yunluo+extras.zip`、`build-info-yunluo.txt` |
 
 `build-info-manifest.txt` 里记录了 boot sha256、kernel/modules/extras commit、各工具
 revision、每个 `.ko` 与 zip 的 sha256、每个模块的 vermagic —— 排查“装的是哪一版”
@@ -331,7 +333,26 @@ revision、每个 `.ko` 与 zip 的 sha256、每个模块的 vermagic —— 排
 - extras 仓库的 pinned commit 变了
 - 只改文档 / README → 不用重跑
 
-### 4.6 常见失败
+### 4.6 yunluo（Redmi Pad / MT8781 / Android 12）构建
+
+`build-yunluo.yml` 沿用同一套上游方法（stock config + 原厂 clang 编精确 KDIR，
+再编 LKM 和缺失 extras），差异只在输入来源：
+
+| 项目 | hummer | yunluo |
+|---|---|---|
+| 内核源码 | LineageOS manifest 固定 revision | `MiCode/Xiaomi_Kernel_OpenSource` 分支 `yunluo-s-oss` |
+| 配置 | boot.img 内 IKCONFIG | `config/yunluo_config.gz`（设备 `/proc/config.gz`；boot 无 IKCONFIG） |
+| 编译器 | clang r596125 | clang r416183b（LineageOS 镜像的 AOSP 内核预编译） |
+| release | boot.img 的 `Linux version` | 输入 `expected_release=5.10.101-android12-9-00001-g1b6eff567cae-ab8943976`（stock 有 `-android12-9` 与 `-ab<build>` 后缀） |
+| KMI | `android15-6.6` | `android12-5.10`（`customize.sh` 从 `uname -r` 的 `android12` + `5.10` 自动识别） |
+| boot | OTA `boot.img` | 设备 `boot_a` dump（Release `boot-assets` 的 `boot-20261231-yunluo.img`） |
+
+注意：stock 内核的 commit `g1b6eff567cae` 不在小米 OSS 仓库历史里（OSS 是 2023-06 的
+squash 提交 `d26d588`），所以 release 用 `KERNELRELEASE` 强制；符号 CRC 依赖 OSS 树与
+stock 内核导出的类型一致，需装机验证。MT8781 stock config 缺 USER_NS / DEVICE CGROUP /
+DEVTMPFS / MACVLAN / IP6_NF_NAT / CGROUP_PIDS / CFS_BANDWIDTH，缺失的由 extras 补。
+
+### 4.7 常见失败
 
 | 现象 | 原因 / 处理 |
 |---|---|

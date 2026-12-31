@@ -16,6 +16,7 @@
 | 复现旧内核环境 | `Build hummer phDroid (upstream 9f65632)` | `build-hummer-upstream.yml` |
 | 只改 `module/` 或 WebUI，重打包 | `[phDroid] Repackage normal/safe` | `repackage-upstream.yml` |
 | 只验证 `src/native` 能否编译 | `Build native PID` | `native.yml` |
+| **Redmi Pad / yunluo（MT8781, 5.10）** | `[phDroid] Build yunluo (Redmi Pad, MT8781 5.10) + extras` | `build-yunluo.yml` |
 
 ## 输入（manifest / DDK / 基础版共用）
 
