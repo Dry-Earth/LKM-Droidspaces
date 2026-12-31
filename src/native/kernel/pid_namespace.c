@@ -276,7 +276,9 @@ void zap_pid_ns_processes(struct pid_namespace *pid_ns)
 	 */
 	do {
 		clear_thread_flag(TIF_SIGPENDING);
+#ifdef TIF_NOTIFY_SIGNAL
 		clear_thread_flag(TIF_NOTIFY_SIGNAL);
+#endif
 		rc = droid_native_kernel_wait4(-1, NULL, __WALL, NULL);
 	} while (rc != -ECHILD);
 
