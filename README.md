@@ -341,9 +341,9 @@ revision、每个 `.ko` 与 zip 的 sha256、每个模块的 vermagic —— 排
 | 项目 | hummer | yunluo |
 |---|---|---|
 | 内核源码 | LineageOS manifest 固定 revision | `MiCode/Xiaomi_Kernel_OpenSource` 分支 `yunluo-s-oss` |
-| 配置 | boot.img 内 IKCONFIG | `config/yunluo_config.gz`（设备 `/proc/config.gz`；boot 无 IKCONFIG） |
-| 编译器 | clang r596125 | clang r416183b（LineageOS 镜像的 AOSP 内核预编译） |
-| release | boot.img 的 `Linux version` | 输入 `expected_release=5.10.101-android12-9-00001-g1b6eff567cae-ab8943976`（stock 有 `-android12-9` 与 `-ab<build>` 后缀） |
+| 配置 | boot.img 内 IKCONFIG | boot.img 内核内嵌 IKCONFIG（与 `/proc/config.gz` 逐字节一致；缺失时回退 `config/yunluo_config.gz`） |
+| 编译器 | clang r596125 | clang r416183b（从 boot banner 提取；LineageOS 镜像的 AOSP 内核预编译） |
+| release | boot.img 的 `Linux version` | 从 boot 内核 banner 提取 `5.10.101-android12-9-00001-g1b6eff567cae-ab8943976`（可用 `expected_release` 覆盖校验） |
 | KMI | `android15-6.6` | `android12-5.10`（`customize.sh` 从 `uname -r` 的 `android12` + `5.10` 自动识别） |
 | boot | OTA `boot.img` | 设备 `boot_a` dump（Release `boot-assets` 的 `boot-20261231-yunluo.img`） |
 

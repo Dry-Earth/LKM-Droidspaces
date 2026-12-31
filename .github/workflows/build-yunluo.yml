@@ -31,10 +31,15 @@ on:
         type: string
         default: 'd26d588883468251678619757cc9f0f6a5f37cb8'
       expected_release:
-        description: 'exact uname -r to build for'
-        required: true
+        description: 'expected uname -r 覆盖值（留空 = 从 boot 内核 banner 提取）'
+        required: false
         type: string
-        default: '5.10.101-android12-9-00001-g1b6eff567cae-ab8943976'
+        default: ''
+      boot_sha256:
+        description: 'boot.img sha256 校验（留空 = 不校验）'
+        required: false
+        type: string
+        default: '8c3b358f4a37fc549cbe4f01e580d4af61b2a2d7fd0a4db771bea5eaa1181831'
       safe_mode:
         description: '安全模式（版本后缀 -safe）'
         required: true
@@ -108,6 +113,12 @@ jobs:
             -o bootwork/stock-boot.img "${{ inputs.boot_img_url }}"
           stat -c 'boot.img size=%s' bootwork/stock-boot.img
           sha256sum bootwork/stock-boot.img | tee bootwork/boot.sha256
+          got=$(awk '{print $1}' bootwork/boot.sha256)
+          want="${{ inputs.boot_sha256 }}"
+          if [ -n "$want" ] && [ "$got" != "$want" ]; then
+            echo "::error::boot.img sha256 mismatch: got $got want $want"
+            exit 1
+          fi
 
       - name: Clone kernel source at the pinned commit
         run: |
@@ -166,25 +177,32 @@ jobs:
           test -d extra/cgrouplimits
           cd ..
 
-      - name: Prepare stock config and expected clang
+      - name: Extract release / clang / stock config from boot.img
+        env:
+          REQ_RELEASE: ${{ inputs.expected_release }}
         run: |
           set -eux
-          mkdir -p build-config
-          gzip -dc config/yunluo_config.gz > build-config/stock.config
+          mkdir -p bootwork build-config
+          python3 ci/extract-boot-metadata.py bootwork/stock-boot.img \
+            --kernel bootwork/kernel.Image \
+            --config build-config/stock.config \
+            --env bootwork/metadata.env
+          cat bootwork/metadata.env >> "$GITHUB_ENV"
+          cat bootwork/metadata.env
+          . bootwork/metadata.env
+          if [ "${BOOT_HAS_IKCONFIG:-0}" != "1" ] || [ ! -s build-config/stock.config ]; then
+            echo "::warning::boot kernel has no IKCONFIG, using config/yunluo_config.gz"
+            gzip -dc config/yunluo_config.gz > build-config/stock.config
+          fi
           test "$(grep -c '^CONFIG_' build-config/stock.config)" -gt 1000
-
-          clang_raw=$(grep -m1 '^CONFIG_CC_VERSION_TEXT=' build-config/stock.config \
-            | sed -n 's/.*based on \(r[0-9a-z]*\).*/\1/p')
-          if [ -z "$clang_raw" ]; then
-            echo "::error::no clang revision in stock config"
+          test -n "$EXPECTED_RELEASE"
+          test "$EXPECTED_CLANG" = "r416183b"
+          if [ -n "$REQ_RELEASE" ] && [ "$REQ_RELEASE" != "$EXPECTED_RELEASE" ]; then
+            echo "::error::expected_release override ($REQ_RELEASE) != boot banner ($EXPECTED_RELEASE)"
             exit 1
           fi
-          test "$clang_raw" = "r416183b"
-          test -n "${{ inputs.expected_release }}"
-          echo "EXPECTED_CLANG=$clang_raw" >> "$GITHUB_ENV"
-          echo "EXPECTED_RELEASE=${{ inputs.expected_release }}" >> "$GITHUB_ENV"
-          echo "CLANG_REV=clang-$clang_raw" >> "$GITHUB_ENV"
-          echo "release=${{ inputs.expected_release }} clang=$clang_raw kmi=$KMI"
+          echo "CLANG_REV=clang-$EXPECTED_CLANG" >> "$GITHUB_ENV"
+          echo "release=$EXPECTED_RELEASE clang=$EXPECTED_CLANG kmi=$KMI"
 
       - name: Restore ccache
         uses: actions/cache@v4
@@ -307,7 +325,7 @@ jobs:
             echo "release:       ${EXPECTED_RELEASE}"
             echo "clang project: ${CLANG_REPO} @ ${CLANG_SHA}"
             echo "clang:         $(tools/clang/bin/clang --version | head -n1)"
-            echo "config:        config/yunluo_config.gz (device /proc/config.gz)"
+            echo "config:        extracted from boot.img IKCONFIG (fallback config/yunluo_config.gz)"
             echo "KMI:           ${KMI}"
             echo "PID backends:  native+main (default main)"
             echo "extras:        ${EXTRAS_REPO} @ ${EXTRAS_SHA}"
