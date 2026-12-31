@@ -72,6 +72,13 @@ if grep -q '^CONFIG_TRIM_UNUSED_KSYMS=y' out/.config; then
 	scripts/config --file out/.config -d TRIM_UNUSED_KSYMS
 fi
 
+# Full LTO on a debug-info kernel needs more than a 16 GB runner has; debug info
+# is not part of genksyms CRCs, so the KDIR can be built without it.
+if [ "${KDIR_NO_DEBUG_INFO:-0}" = "1" ] && grep -q '^CONFIG_DEBUG_INFO=y' out/.config; then
+	echo "==> disable CONFIG_DEBUG_INFO for the KDIR build (CRC unaffected)"
+	scripts/config --file out/.config -d DEBUG_INFO
+fi
+
 make O=out olddefconfig
 
 echo "==> key config"

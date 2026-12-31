@@ -204,6 +204,7 @@ jobs:
           export CCACHE_MAXSIZE=3G
           export KERNELRELEASE="$EXPECTED_RELEASE"
           export KERNEL_ALIAS=none
+          export KDIR_NO_DEBUG_INFO=1
           bash ci/build-kdir-host.sh
 
       - name: Save ccache even if a later step fails
