@@ -1,6 +1,6 @@
 id=phdroid
-name=phDroid
-version=2.1.0
+name=phDroid hummer (LineageOS 24)
+version=v2.1.0-hummer
 versionCode=12
 author=Dere3046 XiYueSauce
-description=patchHarmony wrapper
+description=phDroid for OnePlus Ace 5 Pro (hummer) / LineageOS 24 / 6.6.144. Upstream 87691b3a (v2.1.0, module registry/guard), exact KDIR + stock clang r596125. 默认不自动加载；先手动 load 验证。

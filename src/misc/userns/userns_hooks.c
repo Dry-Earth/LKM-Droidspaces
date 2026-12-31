@@ -1,0 +1,277 @@
+// SPDX-License-Identifier: GPL-2.0-only
+/*
+ * Copyright (C) 2026 dere3046
+ *
+ * The chokepoints that cannot be answered by correcting state.
+ *
+ * ksys_unshare and copy_creds are where a request for CLONE_NEWUSER is turned
+ * into a fake namespace. The flag is stripped before the kernel sees it, the
+ * kernel keeps handling the other namespaces, and the credential side is
+ * installed afterwards: on current for unshare, on the child for clone, which
+ * cannot have run yet at that point.
+ *
+ * unshare_nsproxy_namespaces and capable_wrt_inode_uidgid are the two decisions
+ * that read current_user_ns(), which this kernel compiles to a constant, so
+ * there is no state to correct: the question itself names the host. Both keep
+ * the original as the fast path and only add the container case. The owners the
+ * kernel fills in through the get_user_ns() stub are corrected in
+ * userns_owner.c, which is why may_mount() and mount_capable() have no hook:
+ * may_mount() is inlined into path_mount() and could not be hooked anyway.
+ */
+
+#include <linux/sched.h>
+#include <linux/cred.h>
+#include <linux/capability.h>
+#include <linux/nsproxy.h>
+#include <linux/utsname.h>
+#include <linux/cgroup.h>
+#include <linux/time_namespace.h>
+#include <net/net_namespace.h>
+#include <linux/fs.h>
+#include <linux/fs_context.h>
+#include <linux/mnt_idmapping.h>
+#include <linux/err.h>
+#include <linux/uidgid.h>
+
+#include "misc.h"
+#include "misc_ksym.h"
+#include "userns.h"
+#include "hk_redir.h"
+
+static struct hk_redir droid_lkm_userns_unshare_hook;
+static struct hk_redir droid_lkm_userns_nsproxy_hook;
+static struct hk_redir droid_lkm_userns_creds_hook;
+static struct hk_redir droid_lkm_userns_inodecap_hook;
+
+static int (*droid_lkm_userns_unshare_orig)(unsigned long flags);
+static int (*droid_lkm_userns_nsproxy_orig)(unsigned long unshare_flags,
+					    struct nsproxy **new_nsp,
+					    struct cred *new_cred,
+					    struct fs_struct *new_fs);
+static int (*droid_lkm_userns_creds_orig)(struct task_struct *p,
+					  unsigned long clone_flags);
+static bool (*droid_lkm_userns_inodecap_orig)(struct mnt_idmap *idmap,
+					      const struct inode *inode, int cap);
+
+/*
+ * unshare_nsproxy_namespaces() picks current_user_ns(), the initial namespace here, and the
+ * capability test then fails for a task in a fake one. build them with the task's own
+ * namespace as owner, through create_new_namespaces() so every constructor runs
+ */
+__nocfi noinline int droid_lkm_userns_nsproxy_wrap(unsigned long unshare_flags,
+						   struct nsproxy **new_nsp,
+						   struct cred *new_cred,
+						   struct fs_struct *new_fs)
+{
+	struct droid_lkm_userns *u;
+	struct nsproxy *nsp;
+	int ret;
+
+	hk_redir_guard_enter(&droid_lkm_userns_nsproxy_hook);
+
+	u = droid_lkm_userns_of(current);
+	if (!u || new_cred ||
+	    !cap_raised(current_cred()->cap_effective, CAP_SYS_ADMIN)) {
+		ret = droid_lkm_userns_nsproxy_orig(unshare_flags, new_nsp,
+						    new_cred, new_fs);
+		hk_redir_leave(&droid_lkm_userns_nsproxy_hook);
+		return ret;
+	}
+
+	nsp = droid_lkm_misc_ks.create_new_namespaces(unshare_flags, current,
+						      &u->uns,
+						      new_fs ? new_fs : current->fs);
+	if (IS_ERR(nsp)) {
+		ret = PTR_ERR(nsp);
+		hk_redir_leave(&droid_lkm_userns_nsproxy_hook);
+		return ret;
+	}
+
+	if (unshare_flags & CLONE_NEWUTS)
+		nsp->uts_ns->user_ns = &u->uns;
+	if (unshare_flags & CLONE_NEWNET)
+		nsp->net_ns->user_ns = &u->uns;
+	if (unshare_flags & CLONE_NEWCGROUP)
+		nsp->cgroup_ns->user_ns = &u->uns;
+	if ((unshare_flags & CLONE_NEWTIME) && nsp->time_ns_for_children)
+		nsp->time_ns_for_children->user_ns = &u->uns;
+
+	*new_nsp = nsp;
+	hk_redir_leave(&droid_lkm_userns_nsproxy_hook);
+	return 0;
+}
+
+__nocfi noinline int droid_lkm_userns_unshare_wrap(unsigned long flags)
+{
+	struct droid_lkm_userns *u;
+	unsigned long rest;
+	int ret;
+
+	hk_redir_guard_enter(&droid_lkm_userns_unshare_hook);
+
+	if (!(flags & CLONE_NEWUSER)) {
+		ret = droid_lkm_userns_unshare_orig(flags);
+		hk_redir_leave(&droid_lkm_userns_unshare_hook);
+		return ret;
+	}
+
+	if (flags & CLONE_FS) {
+		hk_redir_leave(&droid_lkm_userns_unshare_hook);
+		return -EINVAL;
+	}
+
+	u = droid_lkm_userns_create(droid_lkm_userns_of(current));
+	if (!u) {
+		hk_redir_leave(&droid_lkm_userns_unshare_hook);
+		return -ENOMEM;
+	}
+
+	rest = flags & ~CLONE_NEWUSER;
+	ret = droid_lkm_userns_unshare_orig(rest);
+	if (ret) {
+		droid_lkm_userns_destroy(u);
+		hk_redir_leave(&droid_lkm_userns_unshare_hook);
+		return ret;
+	}
+
+	ret = droid_lkm_userns_install_current(u);
+	if (ret)
+		droid_lkm_misc_warn("unshare: credential install failed: %d\n", ret);
+
+	hk_redir_leave(&droid_lkm_userns_unshare_hook);
+	return ret;
+}
+
+__nocfi noinline int droid_lkm_userns_creds_wrap(struct task_struct *p,
+						unsigned long clone_flags)
+{
+	struct droid_lkm_userns *u;
+	unsigned long rest;
+	int ret;
+
+	hk_redir_guard_enter(&droid_lkm_userns_creds_hook);
+
+	if (!(clone_flags & CLONE_NEWUSER) || (clone_flags & CLONE_THREAD)) {
+		ret = droid_lkm_userns_creds_orig(p, clone_flags);
+		hk_redir_leave(&droid_lkm_userns_creds_hook);
+		return ret;
+	}
+
+	u = droid_lkm_userns_create(droid_lkm_userns_of(current));
+	if (!u) {
+		hk_redir_leave(&droid_lkm_userns_creds_hook);
+		return -ENOMEM;
+	}
+
+	rest = clone_flags & ~CLONE_NEWUSER;
+	ret = droid_lkm_userns_creds_orig(p, rest);
+	if (ret) {
+		droid_lkm_userns_destroy(u);
+		hk_redir_leave(&droid_lkm_userns_creds_hook);
+		return ret;
+	}
+
+	droid_lkm_userns_install_cred((struct cred *)p->cred, u);
+
+	hk_redir_leave(&droid_lkm_userns_creds_hook);
+	return 0;
+}
+
+__nocfi noinline bool droid_lkm_userns_inodecap_wrap(struct mnt_idmap *idmap,
+						     const struct inode *inode,
+						     int cap)
+{
+	struct droid_lkm_userns *u;
+	bool ok;
+
+	hk_redir_guard_enter(&droid_lkm_userns_inodecap_hook);
+
+	if (droid_lkm_userns_inodecap_orig(idmap, inode, cap)) {
+		hk_redir_leave(&droid_lkm_userns_inodecap_hook);
+		return true;
+	}
+
+	if (droid_lkm_misc_ks.nop_mnt_idmap &&
+	    idmap != droid_lkm_misc_ks.nop_mnt_idmap) {
+		hk_redir_leave(&droid_lkm_userns_inodecap_hook);
+		return false;
+	}
+
+	u = droid_lkm_userns_of(current);
+	if (!u || !cap_raised(current_cred()->cap_effective, cap)) {
+		hk_redir_leave(&droid_lkm_userns_inodecap_hook);
+		return false;
+	}
+
+	ok = droid_lkm_userns_map_ok(u, __kuid_val(inode->i_uid)) &&
+	     droid_lkm_userns_map_ok(u, __kgid_val(inode->i_gid));
+	hk_redir_leave(&droid_lkm_userns_inodecap_hook);
+	return ok;
+}
+
+static int droid_lkm_userns_hook_one(struct hk_redir *h, const char *sym,
+				     const char *wrap, void **orig)
+{
+	int ret;
+
+	memset(h, 0, sizeof(*h));
+	h->guard = HK_REDIR_GUARD_TASK;
+	h->adjust = hk_kprobe_adjust_pad;
+	ret = hk_redir_install(h, sym, wrap, HK_REDIR_KPROBE);
+	if (ret) {
+		droid_lkm_misc_warn("hook %s failed: %d\n", sym, ret);
+		return ret;
+	}
+
+	*orig = (void *)h->orig;
+	droid_lkm_misc_dbg("hook %-28s addr=0x%lx orig=0x%lx\n", sym, h->addr,
+			   h->orig);
+
+	return 0;
+}
+
+int droid_lkm_userns_hooks_init(void)
+{
+	int ret;
+
+	ret = droid_lkm_userns_hook_one(&droid_lkm_userns_unshare_hook, "ksys_unshare",
+		"droid_lkm_userns_unshare_wrap", (void **)&droid_lkm_userns_unshare_orig);
+	if (ret)
+		return ret;
+
+	ret = droid_lkm_userns_hook_one(&droid_lkm_userns_nsproxy_hook,
+		"unshare_nsproxy_namespaces", "droid_lkm_userns_nsproxy_wrap",
+		(void **)&droid_lkm_userns_nsproxy_orig);
+	if (ret)
+		goto out_unshare;
+
+	ret = droid_lkm_userns_hook_one(&droid_lkm_userns_creds_hook, "copy_creds",
+		"droid_lkm_userns_creds_wrap", (void **)&droid_lkm_userns_creds_orig);
+	if (ret)
+		goto out_nsproxy;
+
+	ret = droid_lkm_userns_hook_one(&droid_lkm_userns_inodecap_hook,
+		"capable_wrt_inode_uidgid", "droid_lkm_userns_inodecap_wrap",
+		(void **)&droid_lkm_userns_inodecap_orig);
+	if (ret)
+		goto out_creds;
+
+	droid_lkm_misc_info("userns hooks installed\n");
+	return 0;
+
+out_creds:
+	hk_redir_remove(&droid_lkm_userns_creds_hook);
+out_nsproxy:
+	hk_redir_remove(&droid_lkm_userns_nsproxy_hook);
+out_unshare:
+	hk_redir_remove(&droid_lkm_userns_unshare_hook);
+	return ret;
+}
+
+void droid_lkm_userns_hooks_exit(void)
+{
+	hk_redir_remove(&droid_lkm_userns_inodecap_hook);
+	hk_redir_remove(&droid_lkm_userns_creds_hook);
+	hk_redir_remove(&droid_lkm_userns_nsproxy_hook);
+	hk_redir_remove(&droid_lkm_userns_unshare_hook);
+}

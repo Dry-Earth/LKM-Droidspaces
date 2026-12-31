@@ -28,6 +28,30 @@ DLC_VENDOR_OBJS := src/compat/vendor/compat_main.o src/compat/vendor/ghost.o \
 	src/hook/ds_hook.o
 droid_lkm_vendor-y := $(DLC_VENDOR_OBJS) $(DEPS_OBJS_ALL)
 
+# droid_lkm_misc.o carries the fake user namespace (and the devtmpfs / xt
+# pieces, which are disabled at load time so they do not collide with the
+# separate devtmpfs_lkm / ip6table_nat extras). Same 6.6/6.12 gate as vendor.
+DLKM_OPT := $(strip $(if $(filter 6.6 6.12,$(VENDOR_VER)),\
+	$(shell grep -q ' nop_mnt_idmap$$' $(KDIR)/System.map 2>/dev/null && echo m),))
+obj-$(DLKM_OPT) += droid_lkm_misc.o
+DLM_OBJS := src/misc/misc_main.o \
+	src/misc/misc_ksym.o \
+	src/misc/misc_scope.o \
+	src/misc/misc_proc.o \
+	src/misc/xt/xt_reg.o \
+	src/misc/xt/xt_addrtype.o \
+	src/misc/devtmpfs/devtmpfs.o \
+	src/misc/userns/userns_core.o \
+	src/misc/userns/userns_map.o \
+	src/misc/userns/userns_cred.o \
+	src/misc/userns/userns_nsops.o \
+	src/misc/userns/userns_owner.o \
+	src/misc/userns/userns_proc.o \
+	src/misc/userns/userns_selftest.o \
+	src/misc/userns/userns_captrace.o \
+	src/misc/userns/userns_hooks.o
+droid_lkm_misc-y := $(DLM_OBJS) $(DEPS_OBJS_ALL)
+
 # the locked unmap entry moved twice, pick the unit by what the target kernel
 # carries rather than by a version number
 MUNMAP_UNIT := $(shell if grep -qE ' [tT] do_vmi_munmap$$' $(KDIR)/System.map 2>/dev/null; then echo src/main/ipcns/munmap_vmi.o; \
@@ -102,6 +126,8 @@ ccflags-y += -I$(src)/src/main/core -I$(src)/src/main/slot -I$(src)/src/main/pid
 ccflags-y += -I$(src)/src/main/ipcns -I$(src)/src/main/ipcns/sysv
 ccflags-y += -I$(src)/src/main/ipcns/mqueue -I$(src)/src/main/ipcns/sysctl
 ccflags-y += -I$(src)/src/main/ipcns/compat
+ccflags-y += -I$(src)/src/misc -I$(src)/src/misc/xt -I$(src)/src/misc/userns
+ccflags-y += -I$(src)/src/misc/devtmpfs
 ccflags-y += $(addprefix -I$(src)/,$(DEPS_INCS_ALL))
 
 # 6.18 turns on -Wmissing-prototypes, and this module both defines kernel
@@ -129,7 +155,7 @@ ccflags-y += -DCONFIG_KERNSC_PATCH -DCONFIG_KERNSC_DISCOVER
 
 .PHONY: all clean module
 all:
-	@mkdir -p $(sort $(dir $(addprefix $(ODIR)/,$(droid_lkm-y) $(droid_lkm_vendor-y))))
+	@mkdir -p $(sort $(dir $(addprefix $(ODIR)/,$(droid_lkm-y) $(droid_lkm_vendor-y) $(droid_lkm_misc-y))))
 	# 6.18 kbuild derives src from srcroot, older kernels ignore it
 	$(MAKE) -C $(KDIR) M=$(ODIR) src=$(MDIR) srcroot=$(MDIR) modules
 clean:

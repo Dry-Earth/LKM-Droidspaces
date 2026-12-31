@@ -307,6 +307,7 @@ bool droid_lkm_layout_ipcns_ok(u8 need)
 	return true;
 }
 
+
 void droid_lkm_layout_init(void)
 {
 	unsigned int i;
