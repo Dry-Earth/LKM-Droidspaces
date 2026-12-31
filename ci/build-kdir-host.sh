@@ -63,6 +63,15 @@ else
 fi
 echo "==> baseline config: $(grep -c '^CONFIG_' out/.config) lines"
 
+# stock GKI-derived configs trim exports against a buildbot whitelist file that
+# is not in any source tree; disable the trim so the build can proceed. CRC
+# values of exported symbols are unaffected, and the LKM still only resolves
+# symbols the running stock kernel actually exports.
+if grep -q '^CONFIG_TRIM_UNUSED_KSYMS=y' out/.config; then
+	echo "==> disable CONFIG_TRIM_UNUSED_KSYMS (whitelist file not available)"
+	scripts/config --file out/.config -d TRIM_UNUSED_KSYMS
+fi
+
 make O=out olddefconfig
 
 echo "==> key config"
