@@ -156,6 +156,8 @@ ccflags-y += -DCONFIG_KERNSC_PATCH -DCONFIG_KERNSC_DISCOVER
 .PHONY: all clean module
 all:
 	@mkdir -p $(sort $(dir $(addprefix $(ODIR)/,$(droid_lkm-y) $(droid_lkm_vendor-y) $(droid_lkm_misc-y))))
+	# pre-6.6 modpost ignores src= and includes $(KBUILD_EXTMOD)/Kbuild only to find KBUILD_EXTRA_SYMBOLS
+	$(if $(filter 5.10 5.15 6.1,$(VENDOR_VER)),@printf 'KBUILD_EXTRA_SYMBOLS :=\n' > $(ODIR)/Kbuild)
 	# 6.18 kbuild derives src from srcroot, older kernels ignore it
 	$(MAKE) -C $(KDIR) M=$(ODIR) src=$(MDIR) srcroot=$(MDIR) modules
 clean:
