@@ -16,11 +16,16 @@ misc=""
 if [ -f "out/$KMI/droid_lkm_misc.ko" ]; then
   misc=" droid_lkm_misc"
 fi
+vendor=""
+if [ -f "out/$KMI/droid_lkm_vendor.ko" ]; then
+  vendor=" droid_lkm_vendor"
+fi
 suffix=""
 if [ "$SAFE" = "true" ]; then
   suffix="-safe"
+  vendor=""
 fi
-modules="droid_lkm${misc}"
+modules="droid_lkm${vendor}${misc}"
 
 cat > module/config.conf <<EOF
 modules=${modules}
