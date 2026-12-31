@@ -1,27 +1,31 @@
 #!/bin/bash
-# 把上游 87691b3a 的 module/ 改成 hummer 专用，并写入 build-id。
+# 按目标设备改写 module/，并写入 build-id。
+# 设备相关项（KMI / 名称 / 版本后缀 / 描述 / build-id）全部可用环境变量覆盖，
+# 默认值保持 hummer。
 set -euxo pipefail
 
 SAFE=${SAFE_MODE:-false}
 KMI=${KMI:-android15-6.6}
-# droid_lkm_misc is only built when the vendor gate allows it; do not name a
+TAG=${VERSION_TAG:-hummer}
+MOD_NAME=${MODULE_NAME:-phDroid hummer (LineageOS 24)}
+MOD_DESC=${MODULE_DESC:-phDroid for OnePlus Ace 5 Pro (hummer) / LineageOS 24 / 6.6.144. Upstream 87691b3a (v2.1.0, module registry/guard), exact KDIR + stock clang r596125. 默认不自动加载；先手动 load 验证。}
+
+# droid_lkm_misc is only built when the kernel gate allows it; do not name a
 # module that is not in the package.
 misc=""
 if [ -f "out/$KMI/droid_lkm_misc.ko" ]; then
-  misc="droid_lkm_misc"
+  misc=" droid_lkm_misc"
 fi
+suffix=""
 if [ "$SAFE" = "true" ]; then
-  modules="droid_lkm $misc"
   suffix="-safe"
-else
-  modules="droid_lkm $misc"
-  suffix=""
 fi
+modules="droid_lkm${misc}"
 
 cat > module/config.conf <<EOF
 modules=${modules}
-kmi_override=android15-6.6
-kmi=android15-6.6
+kmi_override=${KMI}
+kmi=${KMI}
 oplus=1
 EOF
 if [ -n "$misc" ]; then
@@ -41,11 +45,11 @@ EOF
 
 sed -i \
   -e 's/^id=.*/id=phdroid/' \
-  -e 's/^name=.*/name=phDroid hummer (LineageOS 24)/' \
-  -e "s/^version=.*/version=v2.1.0-hummer${suffix}/" \
+  -e "s|^name=.*|name=${MOD_NAME}|" \
+  -e "s/^version=.*/version=v2.1.0-${TAG}${suffix}/" \
   -e 's/^versionCode=.*/versionCode=12/' \
   -e 's/^author=.*/author=Dere3046 XiYueSauce/' \
-  -e 's|^description=.*|description=phDroid for OnePlus Ace 5 Pro (hummer) / LineageOS 24 / 6.6.144. Upstream 87691b3a (v2.1.0, module registry/guard), exact KDIR + stock clang r596125. 默认不自动加载；先手动 load 验证。|' \
+  -e "s|^description=.*|description=${MOD_DESC}|" \
   module/module.prop
 
 echo "==> config.conf"

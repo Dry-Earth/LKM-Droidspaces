@@ -6,9 +6,25 @@ set -euxo pipefail
 ROOT=${ROOT:-$PWD}
 TOOLS=${TOOLS:-$ROOT/tools}
 
-export PATH="$TOOLS/clang/bin:$TOOLS/build-tools/bin:$TOOLS/kernel-build-tools/bin:$PATH"
-export LD_LIBRARY_PATH="$TOOLS/build-tools/lib64:$TOOLS/kernel-build-tools/lib64:${LD_LIBRARY_PATH:-}"
-export BISON_PKGDATADIR="$TOOLS/build-tools/common/bison"
+export PATH="$TOOLS/clang/bin:$PATH"
+if [ -d "$TOOLS/build-tools/bin" ]; then
+	export PATH="$TOOLS/build-tools/bin:$PATH"
+fi
+if [ -d "$TOOLS/kernel-build-tools/bin" ]; then
+	export PATH="$TOOLS/kernel-build-tools/bin:$PATH"
+fi
+ld_path=""
+for d in "$TOOLS/build-tools/lib64" "$TOOLS/kernel-build-tools/lib64"; do
+	if [ -d "$d" ]; then
+		ld_path="${ld_path:+$ld_path:}$d"
+	fi
+done
+if [ -n "$ld_path" ]; then
+	export LD_LIBRARY_PATH="$ld_path:${LD_LIBRARY_PATH:-}"
+fi
+if [ -d "$TOOLS/build-tools/common/bison" ]; then
+	export BISON_PKGDATADIR="$TOOLS/build-tools/common/bison"
+fi
 export ARCH=arm64
 export LLVM=1
 export LLVM_IAS=1
@@ -23,7 +39,11 @@ clang --version | grep -q "$EXPECTED_CLANG" || {
 }
 
 cd "$ROOT"
-[ -e sm8750 ] || ln -s kernel sm8750
+# hummer's modules source includes ../../sm8750/..., others pass KERNEL_ALIAS=none
+ALIAS=${KERNEL_ALIAS-sm8750}
+if [ -n "$ALIAS" ] && [ "$ALIAS" != "none" ] && [ ! -e "$ALIAS" ]; then
+	ln -s kernel "$ALIAS"
+fi
 
 cd kernel
 mkdir -p out
@@ -31,11 +51,14 @@ mkdir -p out
 if [ -s "$ROOT/build-config/stock.config" ]; then
 	echo "==> baseline config: extracted from boot.img"
 	cp "$ROOT/build-config/stock.config" out/.config
+elif [ -n "${CONFIG_GZ:-}" ] && [ -s "$ROOT/$CONFIG_GZ" ]; then
+	echo "==> baseline config: $CONFIG_GZ"
+	zcat "$ROOT/$CONFIG_GZ" > out/.config
 elif [ -s "$ROOT/config/hummer_config.gz" ]; then
 	echo "==> baseline config: config/hummer_config.gz"
 	zcat "$ROOT/config/hummer_config.gz" > out/.config
 else
-	echo "::error::no config (build-config/stock.config or config/hummer_config.gz)"
+	echo "::error::no config (build-config/stock.config, CONFIG_GZ or config/hummer_config.gz)"
 	exit 1
 fi
 echo "==> baseline config: $(grep -c '^CONFIG_' out/.config) lines"

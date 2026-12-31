@@ -1,0 +1,358 @@
+name: "[phDroid] Build yunluo (Redmi Pad, MT8781 5.10) + extras"
+
+# 联发科 Redmi Pad (yunluo/missi, MT8781, Android 12) 的精确构建：
+#   - 内核源码：MiCode/Xiaomi_Kernel_OpenSource @ yunluo-s-oss（固定 commit）
+#   - 配置：config/yunluo_config.gz（设备 /proc/config.gz 提取）
+#   - 编译器：LineageOS 镜像的 AOSP clang r416183b (12.0.5)，与原厂一致
+#   - 内核 release：显式传入 uname -r（stock 内核有 -android12-9 与 -ab<build> 后缀）
+#   - 缺什么补什么：extras 按 stock config 决定是否编 devtmpfs_lkm / macvlan /
+#     ip6table_nat / droid_lkm_pids / droid_lkm_cpu
+on:
+  workflow_dispatch:
+    inputs:
+      boot_img_url:
+        description: 'stock boot.img URL (device boot_a dump)'
+        required: true
+        type: string
+        default: 'https://github.com/Dry-Earth/LKM-Droidspaces/releases/download/boot-assets/boot-20261231-yunluo.img'
+      kernel_repo:
+        description: 'kernel source repo'
+        required: true
+        type: string
+        default: 'MiCode/Xiaomi_Kernel_OpenSource'
+      kernel_ref:
+        description: 'kernel source branch'
+        required: true
+        type: string
+        default: 'yunluo-s-oss'
+      kernel_sha:
+        description: 'kernel source commit (yunluo-s-oss tip)'
+        required: true
+        type: string
+        default: 'd26d588883468251678619757cc9f0f6a5f37cb8'
+      expected_release:
+        description: 'exact uname -r to build for'
+        required: true
+        type: string
+        default: '5.10.101-android12-9-00001-g1b6eff567cae-ab8943976'
+      safe_mode:
+        description: '安全模式（版本后缀 -safe）'
+        required: true
+        type: boolean
+        default: false
+      publish_release:
+        description: '构建成功后发布 Release'
+        required: true
+        type: boolean
+        default: true
+      extras_repo:
+        description: 'extra 模块源码仓库'
+        required: true
+        type: string
+        default: 'Dry-Earth/droidspaces-lkm'
+      extras_sha:
+        description: 'extra 模块源码的固定 commit'
+        required: true
+        type: string
+        default: '522dc420b5119dcbb97b53ace62f99e1444d84a5'
+
+permissions:
+  contents: write
+
+env:
+  KERNEL_REPO: ${{ inputs.kernel_repo }}
+  KERNEL_REF: ${{ inputs.kernel_ref }}
+  KERNEL_SHA: ${{ inputs.kernel_sha }}
+  EXTRAS_REPO: ${{ inputs.extras_repo }}
+  EXTRAS_SHA: ${{ inputs.extras_sha }}
+  KMI: android12-5.10
+  CLANG_REPO: LineageOS/android_prebuilts_clang_kernel_linux-x86_clang-r416183b
+  CLANG_SHA: 54220fd601050b350b2af7adc913089ebf0e7aed
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 360
+
+    steps:
+      - name: Free disk space
+        run: |
+          set -eux
+          sudo rm -rf /usr/share/dotnet
+          sudo rm -rf /usr/local/lib/android
+          sudo rm -rf /opt/ghc
+          sudo rm -rf /usr/local/share/boost
+          sudo rm -rf /usr/share/swift
+          sudo rm -rf /opt/hostedtoolcache/CodeQL
+          sudo apt-get clean
+          df -h
+
+      - name: Checkout this repo
+        uses: actions/checkout@v4
+
+      - name: Install the host packages from the LineageOS build guide
+        run: |
+          set -eux
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends \
+            bc bison build-essential ccache cpio curl flex git gnupg gperf kmod \
+            libdw-dev libelf-dev libgnutls28-dev libncurses-dev libssl-dev \
+            libxml2 libxml2-utils lz4 perl python3 rsync squashfs-tools \
+            xxd zip unzip zlib1g-dev xz-utils zstd
+
+      - name: Download stock boot.img
+        run: |
+          set -eux
+          mkdir -p bootwork
+          curl -fL --retry 3 --retry-all-errors --connect-timeout 20 -A "Mozilla/5.0" \
+            -o bootwork/stock-boot.img "${{ inputs.boot_img_url }}"
+          stat -c 'boot.img size=%s' bootwork/stock-boot.img
+          sha256sum bootwork/stock-boot.img | tee bootwork/boot.sha256
+
+      - name: Clone kernel source at the pinned commit
+        run: |
+          set -eux
+          mkdir -p kernel
+          cd kernel
+          git init -q
+          git remote add origin "https://github.com/${KERNEL_REPO}.git"
+          if ! git fetch --depth 1 --no-tags origin "$KERNEL_SHA"; then
+            git fetch --depth 1 --no-tags origin "refs/heads/${KERNEL_REF}"
+          fi
+          git checkout -q FETCH_HEAD
+          got=$(git rev-parse HEAD)
+          echo "kernel commit: $got"
+          test "$got" = "$KERNEL_SHA"
+          rm -rf .git
+          cd ..
+          du -sh kernel
+
+      - name: Clone the stock clang r416183b prebuilt
+        run: |
+          set -eux
+          mkdir -p tools/clang
+          cd tools/clang
+          git init -q
+          git remote add origin "https://github.com/${CLANG_REPO}.git"
+          git fetch --depth 1 --no-tags origin "$CLANG_SHA"
+          git checkout -q FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$CLANG_SHA"
+          rm -rf .git
+          cd ../..
+          # AOSP clang 12 links libtinfo.so.5; Ubuntu 24.04 only ships libtinfo.so.6
+          if ! tools/clang/bin/clang --version; then
+            tinfo=$(ldconfig -p | awk '/libtinfo\.so\.6 .*x86-64/{print $NF; exit}')
+            test -n "$tinfo"
+            sudo ln -sf "$tinfo" /usr/lib/x86_64-linux-gnu/libtinfo.so.5
+            sudo ldconfig
+          fi
+          tools/clang/bin/clang --version | head -n2
+          du -sh tools/clang
+
+      - name: Clone the extra-module sources at the pinned commit
+        run: |
+          set -eux
+          rm -rf extras
+          mkdir -p extras
+          cd extras
+          git init -q
+          git remote add origin "https://github.com/${EXTRAS_REPO}.git"
+          git fetch --depth 1 --no-tags origin "$EXTRAS_SHA"
+          git checkout -q FETCH_HEAD
+          test "$(git rev-parse HEAD)" = "$EXTRAS_SHA"
+          rm -rf .git
+          test -d extra/devtmpfs
+          test -d extra/net_ip6nat
+          test -d extra/cgrouplimits
+          cd ..
+
+      - name: Prepare stock config and expected clang
+        run: |
+          set -eux
+          mkdir -p build-config
+          gzip -dc config/yunluo_config.gz > build-config/stock.config
+          test "$(grep -c '^CONFIG_' build-config/stock.config)" -gt 1000
+
+          clang_raw=$(grep -m1 '^CONFIG_CC_VERSION_TEXT=' build-config/stock.config \
+            | sed -n 's/.*based on \(r[0-9a-z]*\).*/\1/p')
+          if [ -z "$clang_raw" ]; then
+            echo "::error::no clang revision in stock config"
+            exit 1
+          fi
+          test "$clang_raw" = "r416183b"
+          test -n "${{ inputs.expected_release }}"
+          echo "EXPECTED_CLANG=$clang_raw" >> "$GITHUB_ENV"
+          echo "EXPECTED_RELEASE=${{ inputs.expected_release }}" >> "$GITHUB_ENV"
+          echo "CLANG_REV=clang-$clang_raw" >> "$GITHUB_ENV"
+          echo "release=${{ inputs.expected_release }} clang=$clang_raw kmi=$KMI"
+
+      - name: Restore ccache
+        uses: actions/cache@v4
+        with:
+          path: .ccache
+          key: yunluo-ccache-${{ hashFiles('config/yunluo_config.gz') }}
+          restore-keys: |
+            yunluo-ccache-
+
+      - name: Build exact KDIR on the runner
+        run: |
+          set -eux
+          mkdir -p .ccache
+          export CCACHE_DIR="$PWD/.ccache"
+          export CCACHE_BASEDIR="$PWD"
+          export CCACHE_COMPRESS=1
+          export CCACHE_MAXSIZE=3G
+          export KERNELRELEASE="$EXPECTED_RELEASE"
+          export KERNEL_ALIAS=none
+          bash ci/build-kdir-host.sh
+
+      - name: Save ccache even if a later step fails
+        if: always()
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: yunluo-ccache-${{ hashFiles('config/yunluo_config.gz') }}-${{ github.run_id }}
+
+      - name: Build phDroid LKM (native + main PID backends)
+        run: |
+          set -eux
+          export CCACHE_DIR="$PWD/.ccache"
+          export CCACHE_BASEDIR="$PWD"
+          export CCACHE_COMPRESS=1
+          export CCACHE_MAXSIZE=3G
+          export KERNELRELEASE="$EXPECTED_RELEASE"
+          export VER="$KMI"
+          export DROID_LKM_NATIVE_PID=1
+          export DROID_LKM_PID_BOTH=1
+          bash ci/build-lkm-host.sh
+
+      - name: Build the extra modules against the exact KDIR
+        run: |
+          set -eux
+          KDIR="$PWD/kernel/out" \
+          KSRC="$PWD/kernel" \
+          EXTRAS="$PWD/extras" \
+          OUT="$PWD/out/$KMI" \
+          STOCK_CONFIG="$PWD/build-config/stock.config" \
+          CLANG_DIR="$PWD/tools/clang" \
+          EXPECTED_CLANG="$EXPECTED_CLANG" \
+          bash ci/build-extra-modules.sh
+
+      - name: Patch package for yunluo
+        env:
+          SAFE_MODE: ${{ inputs.safe_mode }}
+          CONFIG_PATH: build-config/stock.config
+          VERSION_TAG: yunluo
+          MODULE_NAME: phDroid yunluo (Redmi Pad / MIUI 13)
+          MODULE_DESC: phDroid for Redmi Pad (yunluo, MT8781) / MIUI V13.1.2.0 Android 12 / 5.10.101-android12-9. Upstream 87691b3a (v2.1.0, module registry/guard), exact KDIR + stock clang r416183b. 默认不自动加载；先手动 load 验证。
+          CLANG_REV: ${{ env.CLANG_REV }}
+          KERNEL_SHA: ${{ inputs.kernel_sha }}
+        run: bash ci/patch-package.sh
+
+      - name: Add only the built extra modules to config.conf
+        run: |
+          set -eux
+          base=$(sed -n 's/^modules=//p' module/config.conf | tail -n 1)
+          extras=$(tr '\n' ' ' < "out/$KMI/extra-modules.list" | sed 's/[[:space:]]*$//')
+          echo "base modules : ${base}"
+          echo "extra modules: ${extras:-none}"
+          if [ -n "$extras" ]; then
+            sed -i "s/^modules=.*/modules=${base} ${extras}/" module/config.conf
+          fi
+          case " $extras " in
+            *" devtmpfs_lkm "*)
+              grep -q '^devtmpfs_lkm=' module/config.conf || echo 'devtmpfs_lkm=devtmpfs_probe=2' >> module/config.conf
+              ;;
+          esac
+          if [ -n "$extras" ]; then
+            sed -i 's/^version=.*/&+extras/' module/module.prop
+          fi
+          cat module/config.conf
+          cat module/module.prop
+
+      - name: Package KernelSU zip
+        run: |
+          set -eux
+          bash ci/package.sh
+          ls -lh dist
+          sha256sum dist/*.zip
+
+      - name: Verify the package carries every built module
+        run: |
+          set -eux
+          unzip -l dist/*.zip | sed -n '1,80p'
+          n=$(ls out/"$KMI"/*.ko | wc -l)
+          z=$(unzip -l dist/*.zip | grep -c '\.ko$')
+          echo "built .ko: $n | .ko in zip: $z"
+          test "$n" -eq "$z"
+          for k in out/"$KMI"/*.ko; do
+            m=$(basename "$k" .ko)
+            unzip -l dist/*.zip | grep -q "/$m\.ko"
+          done
+          echo "==> extra modules in this package:"
+          cat "out/$KMI/extra-modules.list"
+
+      - name: Write build info
+        run: |
+          set -eux
+          {
+            echo "device:        Redmi Pad (yunluo/missi, MT8781)"
+            echo "rom:           MIUI V13.1.2.0.SLYCNXM (Android 12)"
+            echo "boot img:      ${{ inputs.boot_img_url }}"
+            echo "boot sha256:   $(awk '{print $1}' bootwork/boot.sha256)"
+            echo "kernel:        ${KERNEL_REPO} @ ${KERNEL_SHA} (${KERNEL_REF})"
+            echo "stock commit:  g1b6eff567cae (not in OSS; release forced)"
+            echo "release:       ${EXPECTED_RELEASE}"
+            echo "clang project: ${CLANG_REPO} @ ${CLANG_SHA}"
+            echo "clang:         $(tools/clang/bin/clang --version | head -n1)"
+            echo "config:        config/yunluo_config.gz (device /proc/config.gz)"
+            echo "KMI:           ${KMI}"
+            echo "PID backends:  native+main (default main)"
+            echo "extras:        ${EXTRAS_REPO} @ ${EXTRAS_SHA}"
+            echo "extras built:  $(tr '\n' ' ' < out/"$KMI"/extra-modules.list)"
+            echo "safe mode:     ${{ inputs.safe_mode }}"
+            echo
+            echo "build-id:"
+            cat module/build-id.txt
+            echo
+            echo "module sha256:"
+            find out -maxdepth 2 -name '*.ko' -exec sha256sum {} + | sort
+            echo
+            echo "vermagic:"
+            for k in out/*/*.ko; do printf '%s: ' "$k"; strings "$k" | grep -m1 'vermagic=' || true; done
+            echo
+            echo "zip sha256:"
+            sha256sum dist/*.zip
+          } > build-info-yunluo.txt
+          cat build-info-yunluo.txt
+
+      - name: Upload artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: phdroid-yunluo-${{ github.run_id }}
+          if-no-files-found: error
+          path: |
+            dist/*.zip
+            out/*/*.ko
+            module/build-id.txt
+            module/module.prop
+            module/config.conf
+            build-info-yunluo.txt
+
+      - name: Publish release
+        if: ${{ inputs.publish_release }}
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eux
+          tag="phdroid-yunluo-${GITHUB_RUN_ID}"
+          if gh release view "$tag" -R "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$tag" dist/*.zip build-info-yunluo.txt -R "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$tag" dist/*.zip build-info-yunluo.txt \
+              -R "$GITHUB_REPOSITORY" \
+              --title "phDroid yunluo + extras ${EXPECTED_RELEASE} (${GITHUB_RUN_ID})" \
+              --notes-file build-info-yunluo.txt
+          fi
+          gh release view "$tag" -R "$GITHUB_REPOSITORY" --json url -q .url
