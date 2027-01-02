@@ -14,8 +14,9 @@ JS/CSS），与上游 `module.yml` 的打包方式一致（上游构建三种 fl
 `gradle packageAllFlavors` 打进 `webroot/`）。
 
 `module/webroot/index.html` + `module/webroot/main.js` 是 fork 保留的经典静态页面
-（不依赖前端构建，通过 `window.ksu.exec` 调 `service.sh`），仅作为**没有执行 WebUI
-构建步骤时的兜底**（例如 `repackage-upstream.yml` 直接重打包或本地 `ci/package.sh`）。
+（不依赖前端构建，通过 `window.ksu.exec` 执行只读探测脚本和 `service.sh install`），
+仅作为**没有执行 WebUI 构建步骤时的兜底**（例如 `repackage-upstream.yml` 直接重打包、
+`build-hummer-ota-full.yml` / `build-hummer-ota-manifest.yml` 或本地 `ci/package.sh`）。
 上游在 `9f20c3a` 之后已不再携带这份文件。
 
 > 注意：Vite 产物是 `type="module"` 的 ESM + 哈希资源，如果某个 KernelSU 管理器的
@@ -35,10 +36,10 @@ JS/CSS），与上游 `module.yml` 的打包方式一致（上游构建三种 fl
 
 | 区域 | 内容 |
 |---|---|
-| 状态卡 | `droid_lkm` 状态、内核版本、构建 KMI、设备、一加/OPPO 判定、兼容模块、是否被阻断 |
+| 状态卡 | `droid_lkm` 状态、内核版本、配置模块、开机自启、加载阻断、构建版本 |
 | 按钮 | **刷新**、**重试加载**、**清空日志** |
-| 参数 | `service.sh status` 输出里的 `param.*` / `cparam.*`（只读） |
-| 日志 | `/data/adb/phdroid/phdroid.log` 末尾内容 |
+| 参数 | `/sys/module/droid_lkm/parameters/*` 与 vendor 参数（只读） |
+| 日志 | `/data/adb/phdroid/phdroid.log` 末尾 200 行 |
 
 ## 它读写的路径
 
@@ -54,7 +55,7 @@ JS/CSS），与上游 `module.yml` 的打包方式一致（上游构建三种 fl
 
 | WebUI 操作 | 实际执行 |
 |---|---|
-| 刷新 | `sh /data/adb/modules/phdroid/service.sh status` |
-| 重试加载 | `sh service.sh reset; PH_ACTION=load sh service.sh` |
+| 刷新 / 状态读取 | 内联只读探测（`/proc/modules`、`config.conf`、`blocked`/`auto`、sysfs 参数、日志） |
+| 重试加载 | `rm -f /data/adb/phdroid/blocked /data/adb/phdroid/insmod; sh service.sh install` |
 | 清空日志 | `: > /data/adb/phdroid/phdroid.log` |
-| 保存配置 | 写 `/data/adb/phdroid/config.conf`（经典兜底页面没有此项，手改后 `service.sh install` / 重启） |
+| 保存配置 | 写 `/data/adb/phdroid/config.conf`（经典兜底页面没有此项，手改后执行 `sh service.sh install`） |

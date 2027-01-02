@@ -1,8 +1,21 @@
 "use strict";
 const MOD = "/data/adb/modules/phdroid";
-const CMD_STATUS = `sh ${MOD}/service.sh status`;
-const CMD_RETRY = `sh ${MOD}/service.sh reset; PH_ACTION=load sh ${MOD}/service.sh`;
-const CMD_CLEAR_LOG = `: > /data/adb/phdroid/phdroid.log`;
+const DATA = "/data/adb/phdroid";
+const CMD_STATUS =
+    `MOD=${MOD}; DATA=${DATA}; CFG="$DATA/config.conf"; [ -f "$CFG" ] || CFG="$MOD/config.conf"; ` +
+    `printf 'kernel=%s\\n' "$(uname -r)"; ` +
+    `if grep -q '^droid_lkm ' /proc/modules 2>/dev/null; then echo loaded=1; else echo loaded=0; fi; ` +
+    `[ -f "$DATA/blocked" ] && echo blocked=1 || echo blocked=0; ` +
+    `[ -f "$DATA/auto" ] && echo auto=1 || echo auto=0; ` +
+    `printf 'modules=%s\\n' "$(sed -n 's/^modules=//p' "$CFG" 2>/dev/null | tail -n 1)"; ` +
+    `printf 'version=%s\\n' "$(sed -n 's/^version=//p' "$MOD/module.prop" 2>/dev/null)"; ` +
+    `printf 'build=%s\\n' "$(sed -n 's/^release=//p' "$MOD/build-id.txt" 2>/dev/null)"; ` +
+    `echo '---params---'; ` +
+    `for p in /sys/module/droid_lkm/parameters/*; do [ -e "$p" ] && printf '%s = %s\\n' "\${p##*/}" "$(cat "$p" 2>/dev/null)"; done; ` +
+    `for n in ghost ghost_match; do p=/sys/module/droid_lkm_vendor/parameters/$n; [ -r "$p" ] && printf 'vendor.%s = %s\\n' "$n" "$(cat "$p" 2>/dev/null)"; done; ` +
+    `echo '---log---'; tail -n 200 "$DATA/phdroid.log" 2>/dev/null; true`;
+const CMD_RETRY = `rm -f ${DATA}/blocked ${DATA}/insmod; sh ${MOD}/service.sh install 2>&1; echo; tail -n 20 ${DATA}/phdroid.log 2>/dev/null; true`;
+const CMD_CLEAR_LOG = `mkdir -p ${DATA}; : > ${DATA}/phdroid.log`;
 let seq = 0;
 let busy = false;
 function el(id) {
@@ -49,12 +62,15 @@ function sh(command) {
     });
 }
 function parseStatus(text) {
-    const split = text.indexOf("---log---");
-    const head = split >= 0 ? text.slice(0, split) : text;
-    const log = split >= 0 ? text.slice(split + 9) : "";
+    const paramsAt = text.indexOf("---params---");
+    const logAt = text.indexOf("---log---");
+    const headEnd = paramsAt >= 0 ? paramsAt : logAt >= 0 ? logAt : text.length;
+    const head = text.slice(0, headEnd);
+    const params = paramsAt >= 0
+        ? text.slice(paramsAt + 12, logAt >= 0 ? logAt : text.length)
+        : "";
+    const log = logAt >= 0 ? text.slice(logAt + 9) : "";
     const map = {};
-    const params = [];
-    const cparams = [];
     head.split("\n").forEach((raw) => {
         const line = raw.trim();
         if (!line) {
@@ -64,19 +80,9 @@ function parseStatus(text) {
         if (eq < 0) {
             return;
         }
-        const key = line.slice(0, eq);
-        const value = line.slice(eq + 1);
-        if (key.indexOf("cparam.") === 0) {
-            cparams.push(`${key.slice(7)} = ${value}`);
-        }
-        else if (key.indexOf("param.") === 0) {
-            params.push(`${key.slice(6)} = ${value}`);
-        }
-        else {
-            map[key] = value;
-        }
+        map[line.slice(0, eq)] = line.slice(eq + 1);
     });
-    return { map, params, cparams, log: log.trim() };
+    return { map, params: params.trim(), log: log.trim() };
 }
 function setBadge(id, text, cls) {
     const node = el(id);
@@ -88,37 +94,16 @@ function render(text) {
     const m = status.map;
     const loaded = m.loaded === "1";
     const blocked = m.blocked === "1";
-    const failed = !loaded && !blocked && (m.last || "").indexOf("fail") === 0;
-    const oplus = m.oplus === "1";
-    const wanted = m.compat_wanted || "off";
-    const stateText = loaded ? "已加载" : blocked ? "已阻断" : failed ? "加载失败" : "未加载";
-    setBadge("state", stateText, loaded ? "on" : blocked || failed ? "warn" : "off");
-    setBadge("oplus", oplus ? "是" : "否", oplus ? "on" : "");
-    let compatText = "不需要";
-    let compatCls = "";
-    if (m.compat === "1") {
-        compatText = "已加载";
-        compatCls = "on";
-    }
-    else if (wanted === "missing") {
-        compatText = "包内缺失";
-        compatCls = "warn";
-    }
-    else if (wanted === "on") {
-        compatText = "未加载";
-        compatCls = "warn";
-    }
-    setBadge("compat", compatText, compatCls);
+    const auto = m.auto === "1";
+    const stateText = loaded ? "已加载" : blocked ? "已阻断" : "未加载";
+    setBadge("state", stateText, loaded ? "on" : blocked ? "warn" : "off");
     setBadge("blocked", blocked ? "是（上次 insmod 崩溃）" : "否", blocked ? "warn" : "on");
+    setBadge("auto", auto ? "开" : "关", auto ? "on" : "off");
     el("kernel").textContent = m.kernel || "–";
-    el("kmi").textContent = m.kmi || "–";
-    el("device").textContent = `${m.brand || "?"} ${m.model || ""}`.trim();
-    sub.textContent = `${m.version || ""} · droid_lkm · ${m.manager || ""}`;
-    let params = status.params.join("\n");
-    if (status.cparams.length) {
-        params += `${params ? "\n\n" : ""}— 兼容模块 —\n${status.cparams.join("\n")}`;
-    }
-    el("params").textContent = params || "（模块未加载）";
+    el("modules").textContent = m.modules || "–";
+    el("build").textContent = m.build || "–";
+    sub.textContent = `${m.version || ""} · droid_lkm · KernelSU`;
+    el("params").textContent = status.params || "（模块未加载或参数不可读）";
     out.textContent = status.log || "（空）";
 }
 function syncButtons() {
@@ -160,8 +145,13 @@ el("btn-refresh").addEventListener("click", () => {
 });
 el("btn-load").addEventListener("click", () => {
     void withBusy("解除阻断并重新加载 …", async () => {
-        await sh(CMD_RETRY);
-        render(await fetchStatus());
+        const result = await sh(CMD_RETRY);
+        const status = await fetchStatus();
+        render(status);
+        const extra = result.stdout.trim();
+        if (extra && result.errno !== 0) {
+            out.textContent = `${extra}\n\n${out.textContent}`;
+        }
     });
 });
 el("btn-log").addEventListener("click", () => {

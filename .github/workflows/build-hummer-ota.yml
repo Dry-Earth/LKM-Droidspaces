@@ -254,6 +254,7 @@ jobs:
           set -eux
           if [ -f webui/package.json ]; then
             npm --prefix webui ci
+            npm --prefix webui test
             VITE_PHDROID_FLAVOR=main-native VITE_OUT_DIR=dist npm --prefix webui run build
             rm -rf module/webroot
             mkdir -p module/webroot
