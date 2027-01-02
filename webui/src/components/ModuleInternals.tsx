@@ -3,6 +3,7 @@
  * Copyright (C) 2026 dere3046
  */
 
+import { useState } from 'react';
 import { isModuleLoaded } from '../api/config';
 import { hasKo, parseSavedConfig, selectKmi } from '../api/parser';
 import { getLangStrings, isLayoutOkState, SUBMODULE_SPECS } from '../i18n';
@@ -11,6 +12,15 @@ import type { Lang, StatusSnapshot } from '../types';
 interface ModuleInternalsProps {
   lang: Lang;
   snapshot: StatusSnapshot;
+}
+
+interface TreeNode {
+  key: string;
+  label: string;
+  detail?: string;
+  chip?: { text: string; cls: string };
+  muted?: boolean;
+  children?: TreeNode[];
 }
 
 function ownerBadge(owner: string, lang: Lang): { text: string; cls: string } {
@@ -37,22 +47,14 @@ export function ModuleInternals({ lang, snapshot }: ModuleInternalsProps) {
   const activeKmi = selectKmi(snapshot.kmis, parsedSaved.kmi, snapshot.meta.kmi);
   const displayKmi = snapshot.meta.kmi || parsedSaved.kmi || snapshot.kmis[0] || 'unknown';
 
-  const loadedMods: { mod: string; detail?: string }[] = [];
-  if (snapshot.loaded) {
-    const rtBack = f?.runtime.pidnsBackends || snapshot.meta.pidBackends;
-    const rtDetail =
-      rtBack === 'native'
-        ? 'native'
-        : rtBack === 'both'
-          ? `both/${f?.runtime.pidnsImpl || 'main'}`
-          : undefined;
-    loadedMods.push({ mod: 'droid_lkm', detail: rtDetail });
-  }
-  for (const sub of SUBMODULE_SPECS) {
-    if (isModuleLoaded(snapshot, sub.id)) {
-      loadedMods.push({ mod: sub.id });
-    }
-  }
+  const rtBack = f?.runtime.pidnsBackends || snapshot.meta.pidBackends;
+  const loadedBackend = snapshot.loaded
+    ? rtBack === 'native'
+      ? 'native'
+      : rtBack === 'both'
+        ? `both/${f?.runtime.pidnsImpl || 'main'}`
+        : undefined
+    : undefined;
 
   const idleStageVals = [
     dict.stageVals.wait,
@@ -82,8 +84,9 @@ export function ModuleInternals({ lang, snapshot }: ModuleInternalsProps) {
         },
         {
           name: dict.stages[3],
-          val: nsUnknown ? unknown :
-            f.runtime.pidns === 'ready' && f.runtime.ipcns === 'ready'
+          val: nsUnknown
+            ? unknown
+            : f.runtime.pidns === 'ready' && f.runtime.ipcns === 'ready'
               ? dict.stageVals.nsAll
               : f.runtime.pidns === 'ready' || f.runtime.ipcns === 'ready'
                 ? dict.stageVals.nsPartial
@@ -188,9 +191,7 @@ export function ModuleInternals({ lang, snapshot }: ModuleInternalsProps) {
         },
         {
           title: dict.subsystems.procNspid,
-          sub: `${
-            f.runtime.procNs === 'ready' ? 'ns ok' : 'ns off'
-          } · ${
+          sub: `${f.runtime.procNs === 'ready' ? 'ns ok' : 'ns off'} · ${
             f.runtime.nspidStatus === 'ready' ? f.runtime.nspidInsert : 'status off'
           }`,
           badge:
@@ -205,226 +206,241 @@ export function ModuleInternals({ lang, snapshot }: ModuleInternalsProps) {
   const visibleSubs = SUBMODULE_SPECS.filter(
     (sub) => hasKo(snapshot.kos, activeKmi, sub.id) || isModuleLoaded(snapshot, sub.id)
   );
+  const loadedSubs = visibleSubs.filter((sub) => isModuleLoaded(snapshot, sub.id)).length;
   const okHooksCount = f ? f.hooks.filter((h) => h.state === 'installed').length : 0;
+
+  const stageNodes: TreeNode[] = stages.map((st, i) => ({
+    key: `stage-${i}`,
+    label: st.name,
+    chip: {
+      text: st.val,
+      cls:
+        st.cls === 'done'
+          ? 'chip-ok'
+          : st.cls === 'warn'
+            ? 'chip-warn'
+            : st.cls === 'fail'
+              ? 'chip-err'
+              : 'chip-muted'
+    }
+  }));
+
+  const coreNodes: TreeNode[] = f
+    ? coreRows.map((row, i) => ({
+        key: `core-${i}`,
+        label: row.title,
+        detail: row.sub,
+        chip: row.badge
+      }))
+    : [
+        {
+          key: 'core-none',
+          label: snapshot.loaded ? dict.hero.noRuntime[1] : dict.unloadedHint,
+          muted: true
+        }
+      ];
+
+  const metricNodes: TreeNode[] = f
+    ? [
+        { key: 'm-route', label: dict.metrics.route, detail: f.runtime.hookRoutePolicy },
+        {
+          key: 'm-gate',
+          label: dict.metrics.gate,
+          detail: f.runtime.gate === 'global' ? dict.metrics.global : dict.metrics.gated
+        },
+        {
+          key: 'm-degrade',
+          label: dict.metrics.degrade,
+          detail: f.runtime.degrade === 'yes' ? dict.metrics.yes : dict.metrics.no
+        },
+        { key: 'm-compat32', label: dict.metrics.compat32, detail: f.capabilities.compat32.owner },
+        {
+          key: 'm-slots',
+          label: dict.metrics.slots,
+          detail: `clone=${f.runtime.slotsClone} 64=${f.runtime.slotsIpc64} 32=${f.runtime.slotsIpc32}`
+        }
+      ]
+    : [];
+
+  const subNodes: TreeNode[] = visibleSubs.length
+    ? visibleSubs.map((sub) => {
+        const loaded = isModuleLoaded(snapshot, sub.id);
+        const detail =
+          sub.id === 'droid_lkm_vendor'
+            ? loaded
+              ? `ghost=${vendor.ghost ?? '?'} · ${vendor.ghost_match ?? '?'}`
+              : dict.notLoaded
+            : loaded
+              ? zh
+                ? '已注册'
+                : 'registered'
+              : dict.notLoaded;
+        const idPart = sub.label[lang] === sub.id ? '' : sub.id;
+        return {
+          key: sub.id,
+          label: sub.label[lang],
+          detail: [idPart, detail].filter(Boolean).join(' · '),
+          chip: {
+            text: loaded ? dict.badges.loaded : dict.badges.unloaded,
+            cls: loaded ? 'chip-ok' : 'chip-muted'
+          }
+        };
+      })
+    : [{ key: 'subs-none', label: dict.noSubForKmi, muted: true }];
+
+  const hookNodes: TreeNode[] =
+    !snapshot.loaded || !f || !f.hooks.length
+      ? [{ key: 'hooks-none', label: dict.notLoaded, muted: true }]
+      : f.hooks.map((h, i) => ({
+          key: `hook-${i}-${h.name}`,
+          label: h.name,
+          detail: h.route,
+          chip: { text: dict.badges[h.state] || h.state, cls: stateBadgeClass(h.state) }
+        }));
+
+  const layoutNodes: TreeNode[] =
+    !snapshot.loaded || !f || !f.layout.length
+      ? [{ key: 'layout-none', label: dict.notLoaded, muted: true }]
+      : f.layout.map((item, i) => ({
+          key: `layout-${i}-${item.field}`,
+          label: item.field,
+          detail: `live=${item.live}`,
+          chip: {
+            text: isLayoutOkState(item.state) ? dict.badges.verified : dict.badges.unverified,
+            cls: stateBadgeClass(item.state)
+          }
+        }));
+
+  const groups: TreeNode[] = [
+    { key: 'stages', label: dict.readinessTitle, children: stageNodes },
+    { key: 'core', label: dict.coreGroupTitle, detail: 'droid_lkm', children: coreNodes },
+    ...(f ? [{ key: 'metrics', label: dict.metricsTitle, children: metricNodes }] : []),
+    {
+      key: 'subs',
+      label: dict.subGroupTitle,
+      detail: dict.subGroupHint,
+      chip: {
+        text: `${loadedSubs}/${visibleSubs.length}`,
+        cls: visibleSubs.length && loadedSubs === visibleSubs.length ? 'chip-ok' : 'chip-muted'
+      },
+      children: subNodes
+    },
+    {
+      key: 'hooks',
+      label: dict.hooksTitle,
+      chip: {
+        text: f ? `${okHooksCount}/${f.hooks.length}` : '0/0',
+        cls: f && f.hooks.length && okHooksCount === f.hooks.length ? 'chip-ok' : 'chip-muted'
+      },
+      children: hookNodes
+    },
+    {
+      key: 'layout',
+      label: dict.layoutTitle,
+      chip: {
+        text:
+          !snapshot.loaded || !f
+            ? dict.notLoaded
+            : f.layoutTrusted
+              ? dict.badges.trustedYes
+              : dict.badges.trustedNo,
+        cls: !snapshot.loaded || !f ? 'chip-muted' : f.layoutTrusted ? 'chip-ok' : 'chip-err'
+      },
+      children: layoutNodes
+    }
+  ];
+
+  const [collapsed, setCollapsed] = useState<Record<string, boolean>>({
+    hooks: true,
+    layout: true
+  });
+
+  const toggle = (key: string) =>
+    setCollapsed((prev) => ({ ...prev, [key]: !prev[key] }));
+
+  const allCollapsed = groups.every((g) => collapsed[g.key]);
+  const toggleAll = () => {
+    const next = !allCollapsed;
+    const state: Record<string, boolean> = {};
+    for (const g of groups) {
+      state[g.key] = next;
+    }
+    setCollapsed(state);
+  };
+
+  const renderNodes = (nodes: TreeNode[], ancestorPrefix: string) =>
+    nodes.map((node, idx) => {
+      const isLast = idx === nodes.length - 1;
+      const branch = `${ancestorPrefix}${isLast ? '└── ' : '├── '}`;
+      const childPrefix = `${ancestorPrefix}${isLast ? '    ' : '│   '}`;
+      const hasKids = Boolean(node.children && node.children.length);
+      const open = hasKids && !collapsed[node.key];
+      const content = (
+        <>
+          <span className="pt-pre" aria-hidden="true">
+            {branch}
+          </span>
+          <span className="pt-chev" aria-hidden="true">
+            {hasKids ? (open ? '▾' : '▸') : ''}
+          </span>
+          <span className={`pt-label${node.muted ? ' pt-muted' : ''}`}>{node.label}</span>
+          {node.detail && (
+            <span className="pt-detail" title={node.detail}>
+              {node.detail}
+            </span>
+          )}
+          {node.chip && <span className={`chip pt-chip ${node.chip.cls}`}>{node.chip.text}</span>}
+        </>
+      );
+      return (
+        <div className="pt-item" key={node.key}>
+          {hasKids ? (
+            <button
+              type="button"
+              className="pt-row pt-branch"
+              aria-expanded={open}
+              onClick={() => toggle(node.key)}
+            >
+              {content}
+            </button>
+          ) : (
+            <div className="pt-row pt-leaf">{content}</div>
+          )}
+          {hasKids && open && renderNodes(node.children ?? [], childPrefix)}
+        </div>
+      );
+    });
 
   return (
     <>
       <div className="card">
         <div className="card-title">
           <span>{dict.readinessTitle}</span>
-          <span className={`chip ${summaryCls}`}>{summaryText}</span>
+          <span className="pt-head-right">
+            <button type="button" className="pt-act" onClick={toggleAll}>
+              {allCollapsed ? dict.expandAll : dict.collapseAll}
+            </button>
+            <span className={`chip ${summaryCls}`}>{summaryText}</span>
+          </span>
         </div>
 
-        <div className="runtime-meta-strip">
-          <div className="metric-pill">
-            <span className="metric-k">KMI</span>
-            <span className="metric-v">{displayKmi}</span>
+        <div className="pt-tree">
+          <div className="pt-root">
+            <span className="pt-chev" aria-hidden="true">
+              ▾
+            </span>
+            <span className="pt-label">droid_lkm</span>
+            <span className="pt-detail" title={`@ ${displayKmi}`}>
+              @ {displayKmi}
+              {loadedBackend ? ` · ${loadedBackend}` : ''}
+            </span>
+            <span className={`chip pt-chip ${snapshot.loaded ? 'chip-ok' : 'chip-muted'}`}>
+              {snapshot.loaded ? dict.badges.loaded : dict.notLoaded}
+            </span>
           </div>
-          {loadedMods.length ? (
-            loadedMods.map((item) => (
-              <div className="metric-pill" key={item.mod}>
-                <span className="status-dot ok" />
-                <span className="metric-v">{item.mod}</span>
-                {item.detail && <span className="metric-k">{item.detail}</span>}
-              </div>
-            ))
-          ) : (
-            <div className="metric-pill">
-              <span className="status-dot" />
-              <span className="metric-k">{dict.notLoaded}</span>
-            </div>
-          )}
+          {renderNodes(groups, '')}
         </div>
-
-        <div className="stage-track">
-          {stages.map((st) => (
-            <div className={`stage-step ${st.cls}`} key={st.name}>
-              <div className="stage-bar" />
-              <div className="stage-name">{st.name}</div>
-              <div className="stage-val">{st.val}</div>
-            </div>
-          ))}
-        </div>
-
-        {!snapshot.loaded || !f ? (
-          <div className="row-desc">{snapshot.loaded ? dict.hero.noRuntime[1] : dict.unloadedHint}</div>
-        ) : (
-          <>
-            <div className="section-kicker first">
-              <span>{dict.coreGroupTitle}</span>
-              <span className="metric-k">droid_lkm</span>
-            </div>
-            <div className="subsys-list">
-              {coreRows.map((row) => (
-                <div className="subsys-row" key={row.title}>
-                  <div className="subsys-left">
-                    <div className="subsys-title">{row.title}</div>
-                    <div className="subsys-sub" title={row.sub}>
-                      {row.sub}
-                    </div>
-                  </div>
-                  <span className={`chip ${row.badge.cls}`}>{row.badge.text}</span>
-                </div>
-              ))}
-            </div>
-            <div className="metric-strip">
-              <div className="metric-pill">
-                <span className="metric-k">{dict.metrics.route}</span>
-                <span className="metric-v">{f.runtime.hookRoutePolicy}</span>
-              </div>
-              <div className="metric-pill">
-                <span className="metric-k">{dict.metrics.gate}</span>
-                <span className="metric-v">
-                  {f.runtime.gate === 'global' ? dict.metrics.global : dict.metrics.gated}
-                </span>
-              </div>
-              <div className="metric-pill">
-                <span className="metric-k">{dict.metrics.degrade}</span>
-                <span className="metric-v">
-                  {f.runtime.degrade === 'yes' ? dict.metrics.yes : dict.metrics.no}
-                </span>
-              </div>
-              <div className="metric-pill">
-                <span className="metric-k">{dict.metrics.compat32}</span>
-                <span className="metric-v">{f.capabilities.compat32.owner}</span>
-              </div>
-              <div className="metric-pill">
-                <span className="metric-k">{dict.metrics.slots}</span>
-                <span className="metric-v">
-                  {`clone=${f.runtime.slotsClone} 64=${f.runtime.slotsIpc64} 32=${f.runtime.slotsIpc32}`}
-                </span>
-              </div>
-            </div>
-
-            <div className="section-kicker">
-              <span>{dict.subGroupTitle}</span>
-              <span className="metric-k">{dict.subGroupHint}</span>
-            </div>
-            {visibleSubs.length ? (
-              <div className="subsys-list">
-                {visibleSubs.map((sub) => {
-                  const loaded = isModuleLoaded(snapshot, sub.id);
-                  const detail =
-                    sub.id === 'droid_lkm_vendor'
-                      ? loaded
-                        ? `ghost=${vendor.ghost ?? '?'} · ${vendor.ghost_match ?? '?'}`
-                        : dict.notLoaded
-                      : loaded
-                        ? zh
-                          ? '已注册'
-                          : 'registered'
-                        : dict.notLoaded;
-                  return (
-                    <div className="subsys-row" key={sub.id}>
-                      <div className="subsys-left">
-                        <div className="subsys-title">{sub.label[lang]}</div>
-                        <div className="subsys-sub" title={detail}>
-                          {detail}
-                        </div>
-                      </div>
-                      <span className={`chip ${loaded ? 'chip-ok' : 'chip-muted'}`}>
-                        {loaded ? dict.badges.loaded : dict.badges.unloaded}
-                      </span>
-                    </div>
-                  );
-                })}
-              </div>
-            ) : (
-              <div className="row-desc">{dict.noSubForKmi}</div>
-            )}
-          </>
-        )}
       </div>
-
-      <details className="fold">
-        <summary>
-          <span>{dict.hooksTitle}</span>
-          <span className="chip chip-muted">
-            {f ? `${okHooksCount}/${f.hooks.length}` : '0/0'}
-          </span>
-        </summary>
-        <div className="fold-body">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{dict.thTarget}</th>
-                <th>{dict.thRoute}</th>
-                <th>{dict.thState}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {!snapshot.loaded || !f || !f.hooks.length ? (
-                <tr>
-                  <td colSpan={3}>{dict.notLoaded}</td>
-                </tr>
-              ) : (
-                f.hooks.map((h) => (
-                  <tr key={h.name}>
-                    <td>{h.name}</td>
-                    <td>{h.route}</td>
-                    <td>
-                      <span className={`chip ${stateBadgeClass(h.state)}`}>
-                        {dict.badges[h.state] || h.state}
-                      </span>
-                    </td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </details>
-
-      <details className="fold">
-        <summary>
-          <span>{dict.layoutTitle}</span>
-          <span
-            className={`chip ${
-              !snapshot.loaded || !f
-                ? 'chip-muted'
-                : f.layoutTrusted
-                  ? 'chip-ok'
-                  : 'chip-err'
-            }`}
-          >
-            {!snapshot.loaded || !f
-              ? dict.notLoaded
-              : f.layoutTrusted
-                ? dict.badges.trustedYes
-                : dict.badges.trustedNo}
-          </span>
-        </summary>
-        <div className="fold-body">
-          <table className="data-table">
-            <thead>
-              <tr>
-                <th>{dict.thField}</th>
-                <th>{dict.thState}</th>
-                <th>{dict.thLive}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {!snapshot.loaded || !f || !f.layout.length ? (
-                <tr>
-                  <td colSpan={3}>{dict.notLoaded}</td>
-                </tr>
-              ) : (
-                f.layout.map((item) => (
-                  <tr key={item.field}>
-                    <td>{item.field}</td>
-                    <td>
-                      <span className={`chip ${stateBadgeClass(item.state)}`}>
-                        {isLayoutOkState(item.state) ? dict.badges.verified : dict.badges.unverified}
-                      </span>
-                    </td>
-                    <td>{item.live}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
-        </div>
-      </details>
     </>
   );
 }

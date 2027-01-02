@@ -14,6 +14,7 @@ import './styles/base.css';
 import './styles/cards.css';
 import './styles/hero.css';
 import './styles/overview.css';
+import './styles/tree.css';
 import './styles/forms.css';
 
 import { StrictMode } from 'react';
