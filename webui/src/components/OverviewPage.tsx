@@ -13,6 +13,7 @@ import { HoldButton } from './HoldButton';
 import { ChevronIcon } from './Icons';
 import { KmiSelect } from './KmiSelect';
 import { MduiSwitch } from './MduiControls';
+import { RetroCactus, RetroGodzilla } from './RetroGodzilla';
 import { SpringCard } from './SpringCard';
 
 interface OverviewPageProps {
@@ -99,27 +100,39 @@ export function OverviewPage({
   const extraRoots = visibleTree.roots.filter((r) => r.id !== 'droid_lkm');
   const loadedSubCount = visibleSubs.filter((sub) => isModuleLoaded(snapshot, sub.id)).length;
 
+  const retroKicker: Record<string, string> = {
+    blocked: 'BOOT GUARD // OFFLINE',
+    unloaded: 'MODULE // STANDBY',
+    noRuntime: 'RUNTIME // UNAVAILABLE',
+    untrusted: 'LAYOUT // MISMATCH',
+    degraded: 'HOOKS // DEGRADED'
+  };
+
   return (
     <>
-      {snapshot.meta.blocked && (
-        <div className="card hero-err">
-          <div className="banner-blocked">
-            <div>
-              <strong>{dict.blockedTitle}</strong>
-              <div className="row-desc" style={{ color: 'inherit', opacity: 0.9 }}>
-                {dict.blockedDesc}
-              </div>
+      {heroKey !== 'full' ? (
+        <div className={`card retro-card retro-surface retro-hero retro-hero-${heroKey}`}>
+          <div className="retro-hero-body">
+            <div className="retro-hero-art">
+              <RetroGodzilla width={64} running={heroKey === 'degraded'} />
+              {heroKey !== 'degraded' && <RetroCactus width={22} />}
             </div>
-            <mdui-button variant="filled" disabled={busy} onClick={onUnblock}>
-              {dict.unblockBtn}
-            </mdui-button>
+            <div className="retro-hero-text">
+              <div className="retro-kicker">{retroKicker[heroKey]}</div>
+              <strong className="retro-title">{dict.hero[heroKey][1]}</strong>
+              {heroKey === 'blocked' && <div className="retro-desc">{dict.blockedDesc}</div>}
+            </div>
+            {heroKey === 'blocked' && (
+              <button type="button" className="retro-btn" disabled={busy} onClick={onUnblock}>
+                {dict.unblockBtn}
+              </button>
+            )}
           </div>
+          <div className="retro-ground" aria-hidden="true" />
         </div>
-      )}
-
-      <SpringCard className={`card ${heroCls}`} pulseKey={installPulse}>
-        <span className="hero-badge">
-          {heroKey === 'full' && (
+      ) : (
+        <SpringCard className={`card ${heroCls}`} pulseKey={installPulse}>
+          <span className="hero-badge">
             <svg
               key={installPulse}
               className={`hero-check ${installPulse > 0 ? 'animate' : ''}`}
@@ -135,11 +148,11 @@ export function OverviewPage({
             >
               <path d="M5 13l4 4L19 7" />
             </svg>
-          )}
-          <span>{dict.hero[heroKey][0]}</span>
-        </span>
-        <h2 className="hero-title">{dict.hero[heroKey][1]}</h2>
-      </SpringCard>
+            <span>{dict.hero[heroKey][0]}</span>
+          </span>
+          <h2 className="hero-title">{dict.hero[heroKey][1]}</h2>
+        </SpringCard>
+      )}
 
       <div className="card">
         <div className="card-title">

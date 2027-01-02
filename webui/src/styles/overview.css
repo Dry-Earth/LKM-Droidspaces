@@ -46,8 +46,8 @@
 }
 
 .tree-toggle-btn {
-  width: 28px;
-  height: 28px;
+  width: 24px;
+  height: 24px;
   border: none;
   border-radius: 50%;
   background: rgb(var(--mdui-color-surface-container-high));
@@ -174,7 +174,7 @@
 .link-btn {
   border: none;
   background: transparent;
-  padding: 4px 8px;
+  padding: 2px 6px;
   border-radius: var(--ph-shape-full);
   color: rgb(var(--mdui-color-primary));
   font-size: 12px;

@@ -107,6 +107,18 @@ html.mdui-theme-dark body {
   color: transparent;
 }
 
+.top-bar-title h1.top-bar-brand {
+  background: none;
+  color: rgb(var(--mdui-color-primary));
+  font-size: 0;
+  line-height: 0;
+  letter-spacing: 0;
+}
+
+.ph-wordmark {
+  display: block;
+}
+
 .top-bar-sub {
   font-size: 11px;
   color: rgb(var(--mdui-color-on-surface-variant));
@@ -129,7 +141,7 @@ html.mdui-theme-dark body {
   color: rgb(var(--mdui-color-on-surface));
   border: none;
   border-radius: var(--ph-shape-full);
-  padding: 7px 12px;
+  padding: 5px 8px;
   font-size: 12px;
   font-weight: 500;
   cursor: pointer;
@@ -140,15 +152,15 @@ html.mdui-theme-dark body {
   color: rgb(var(--mdui-color-on-surface));
   border: none;
   border-radius: var(--ph-shape-full);
-  padding: 7px 12px;
+  padding: 5px 8px;
   font-size: 12px;
   font-weight: 600;
   cursor: pointer;
 }
 
 .icon-btn {
-  width: 38px;
-  height: 38px;
+  width: 34px;
+  height: 34px;
   border-radius: var(--ph-shape-full);
   border: none;
   background: transparent;
@@ -264,7 +276,7 @@ html.mdui-theme-dark body {
   position: absolute;
   top: 0;
   left: 0;
-  height: 44px;
+  height: 38px;
   border-radius: var(--ph-shape-full);
   background: rgb(var(--mdui-color-secondary-container));
   pointer-events: none;
@@ -289,10 +301,10 @@ html.mdui-theme-dark body {
 }
 
 .nav-bar .nav-item {
-  height: 44px;
+  height: 38px;
   flex: 0 0 auto;
   border-radius: var(--ph-shape-full);
-  padding: 0 16px;
+  padding: 0 13px;
   display: inline-flex;
   flex-direction: row;
   align-items: center;
@@ -333,7 +345,7 @@ html.mdui-theme-dark body {
 
 .nav-pill {
   width: 64px;
-  height: 32px;
+  height: 28px;
   border-radius: var(--ph-shape-full);
   display: flex;
   align-items: center;
@@ -379,7 +391,7 @@ html.mdui-theme-dark body {
     top: 0;
     left: 0;
     width: 100%;
-    height: 64px;
+    height: 56px;
     padding-top: 8px;
     display: flex;
     justify-content: center;
@@ -389,18 +401,34 @@ html.mdui-theme-dark body {
   }
   .nav-rail-indicator {
     width: 56px;
-    height: 32px;
+    height: 28px;
     border-radius: var(--ph-shape-full);
     background: rgb(var(--mdui-color-secondary-container));
   }
   .nav-rail .nav-item {
     flex: 0 0 auto;
     width: 100%;
-    height: 64px;
+    height: 56px;
     padding: 8px 0;
     justify-content: flex-start;
   }
   .nav-rail .nav-pill {
     width: 56px;
   }
+}
+
+mdui-button {
+  height: 34px;
+}
+
+mdui-button::part(button) {
+  padding: 0 12px;
+}
+
+mdui-chip {
+  height: 28px;
+}
+
+mdui-chip::part(button) {
+  padding: 0 9px;
 }

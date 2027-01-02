@@ -151,8 +151,8 @@
   background: transparent;
   color: rgb(var(--mdui-color-on-surface-variant));
   border-radius: var(--ph-shape-full);
-  height: 30px;
-  padding: 0 12px;
+  height: 26px;
+  padding: 0 10px;
   font-size: 12px;
   font-weight: 500;
   white-space: nowrap;

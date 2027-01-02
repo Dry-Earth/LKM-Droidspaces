@@ -9,6 +9,7 @@ export type LogKind = 'module' | 'dmesg';
 export type LogTabKey = 'internals' | 'module' | 'dmesg';
 export type ThemeMode = 'auto' | 'light' | 'dark';
 export type NavDockStyle = 'floating' | 'docked';
+export type UiTheme = 'glass' | 'retro';
 export type PidBackendMask = 'main' | 'native' | 'both' | 'unknown';
 export type BuildFlavor = 'auto' | 'standard' | 'native' | 'main-native';
 export type ResolvedFlavor = 'standard' | 'native' | 'main-native';

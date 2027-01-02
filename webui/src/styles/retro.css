@@ -1,0 +1,310 @@
+/* T-Rex Runner / offline dino styling for abnormal and empty states */
+
+:root {
+  --retro-bg: #ffffff;
+  --retro-fg: #535353;
+  --retro-dim: #9aa0a6;
+}
+
+html.mdui-theme-dark {
+  --retro-bg: #202124;
+  --retro-fg: #e8eaed;
+  --retro-dim: #9aa0a6;
+}
+
+@media (prefers-color-scheme: dark) {
+  html.mdui-theme-auto {
+    --retro-bg: #202124;
+    --retro-fg: #e8eaed;
+    --retro-dim: #9aa0a6;
+  }
+}
+
+.retro-card {
+  position: relative;
+  background: var(--retro-bg);
+  color: var(--retro-fg);
+  border: 2px solid var(--retro-fg);
+  border-radius: 0;
+  box-shadow: 4px 4px 0 0 color-mix(in srgb, var(--retro-fg) 32%, transparent);
+  font-family: "Courier New", ui-monospace, SFMono-Regular, Menlo, monospace;
+  overflow: hidden;
+}
+
+.retro-ground {
+  position: relative;
+  height: 6px;
+  flex-shrink: 0;
+}
+
+.retro-ground::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 2px;
+  border-top: 2px solid var(--retro-fg);
+  opacity: 0.85;
+}
+
+.retro-ground::after {
+  content: "";
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 0;
+  height: 2px;
+  background-image: repeating-linear-gradient(90deg, var(--retro-fg) 0 2px, transparent 2px 34px);
+  background-size: 34px 2px;
+  opacity: 0.55;
+}
+
+.retro-godzilla,
+.retro-cactus {
+  display: block;
+  flex-shrink: 0;
+}
+
+.retro-btn {
+  appearance: none;
+  border: 2px solid var(--retro-fg);
+  border-radius: 0;
+  background: var(--retro-fg);
+  color: var(--retro-bg);
+  padding: 6px 10px;
+  font-family: inherit;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  white-space: nowrap;
+  box-shadow: 3px 3px 0 0 color-mix(in srgb, var(--retro-fg) 35%, transparent);
+  transition: transform 120ms steps(2, end), box-shadow 120ms steps(2, end), opacity 120ms linear;
+}
+
+.retro-btn:hover:not(:disabled) {
+  transform: translate(-1px, -1px);
+  box-shadow: 4px 4px 0 0 color-mix(in srgb, var(--retro-fg) 35%, transparent);
+}
+
+.retro-btn:active:not(:disabled) {
+  transform: translate(1px, 1px);
+  box-shadow: 1px 1px 0 0 color-mix(in srgb, var(--retro-fg) 35%, transparent);
+}
+
+.retro-btn:focus-visible {
+  outline: 2px dashed var(--retro-fg);
+  outline-offset: 3px;
+}
+
+.retro-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+  box-shadow: none;
+}
+
+/* Hero state card */
+
+.retro-hero {
+  padding: 12px 16px 0;
+}
+
+.retro-hero-body {
+  display: flex;
+  align-items: flex-end;
+  gap: 14px;
+  padding-bottom: 8px;
+}
+
+.retro-hero-art {
+  display: flex;
+  align-items: flex-end;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.retro-hero-text {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding-bottom: 2px;
+}
+
+.retro-kicker {
+  font-size: 10px;
+  letter-spacing: 0.16em;
+  color: var(--retro-dim);
+}
+
+.retro-title {
+  font-size: 16px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.retro-desc {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--retro-dim);
+}
+
+.retro-hero .retro-btn {
+  margin-bottom: 4px;
+}
+
+@media (max-width: 480px) {
+  .retro-hero-body {
+    flex-wrap: wrap;
+    align-items: center;
+  }
+  .retro-hero .retro-btn {
+    width: 100%;
+    margin-bottom: 0;
+  }
+}
+
+/* Full status card (empty / loading) */
+
+.retro-status,
+.retro-empty {
+  padding: 26px 16px 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.retro-status-art,
+.retro-empty-art {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  gap: 18px;
+  width: 100%;
+  max-width: 320px;
+  padding: 0 12px;
+}
+
+.retro-status .retro-ground,
+.retro-empty .retro-ground {
+  width: 100%;
+  max-width: 320px;
+  margin: 4px auto 14px;
+}
+
+.retro-loading {
+  margin-top: min(14vh, 120px);
+}
+
+.retro-loading .retro-godzilla,
+.retro-empty .retro-godzilla {
+  /* keep the ground line anchored under the feet */
+  margin-bottom: 0;
+}
+
+.retro-empty-title {
+  font-size: 18px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+}
+
+.retro-empty-hint {
+  margin-top: 4px;
+  font-size: 12px;
+  color: var(--retro-dim);
+}
+
+/* Running dino two-frame leg animation */
+
+.retro-running .retro-frame-a {
+  animation: retro-frame-a 0.24s linear infinite;
+}
+
+.retro-running .retro-frame-b {
+  animation: retro-frame-b 0.24s linear infinite;
+}
+
+@keyframes retro-frame-a {
+  0%,
+  49.9% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes retro-frame-b {
+  0%,
+  49.9% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .retro-running .retro-frame-a,
+  .retro-running .retro-frame-b {
+    animation: none;
+  }
+  .retro-running .retro-frame-a {
+    opacity: 1;
+  }
+  .retro-running .retro-frame-b {
+    opacity: 0;
+  }
+}
+
+/* App-wide retro window chrome (retro theme) */
+
+html[data-ui-theme="retro"] .card {
+  background: var(--retro-bg);
+  color: var(--retro-fg);
+  border: 2px solid var(--retro-fg);
+  border-radius: 0;
+  box-shadow: 4px 4px 0 0 color-mix(in srgb, var(--retro-fg) 32%, transparent);
+}
+
+html[data-ui-theme="retro"] .card.hero-ok {
+  border-color: color-mix(in srgb, rgb(var(--mdui-color-on-primary-container)) 55%, transparent);
+  box-shadow: 4px 4px 0 0 color-mix(in srgb, rgb(var(--mdui-color-on-primary-container)) 30%, transparent);
+}
+
+html[data-ui-theme="retro"] .card.hero-warn,
+html[data-ui-theme="retro"] .card.hero-err {
+  background: var(--retro-bg);
+  color: var(--retro-fg);
+}
+
+html[data-ui-theme="retro"] .card .row {
+  border-top-color: color-mix(in srgb, var(--retro-fg) 22%, transparent);
+}
+
+html[data-ui-theme="retro"] .mod-root-card,
+html[data-ui-theme="retro"] .mod-tree-item,
+html[data-ui-theme="retro"] .preview-box {
+  background: color-mix(in srgb, var(--retro-fg) 7%, var(--retro-bg));
+  border: 2px solid color-mix(in srgb, var(--retro-fg) 35%, transparent);
+  border-radius: 0;
+}
+
+html[data-ui-theme="retro"] .log-box {
+  border: 2px solid var(--retro-fg);
+  border-radius: 0;
+  box-shadow: 4px 4px 0 0 color-mix(in srgb, var(--retro-fg) 28%, transparent);
+}
+
+html[data-ui-theme="retro"] mdui-dialog::part(panel) {
+  background: var(--retro-bg);
+  color: var(--retro-fg);
+  border-radius: 0;
+  border: 2px solid var(--retro-fg);
+  box-shadow: 6px 6px 0 0 color-mix(in srgb, var(--retro-fg) 32%, transparent);
+}

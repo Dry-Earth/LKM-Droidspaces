@@ -1,0 +1,293 @@
+/* Liquid glass styling adapted from Nanaya (GlassPanel / BottomBar / Lens) */
+
+:root {
+  --glass-radius: 20px;
+  --glass-radius-sm: 14px;
+  --glass-blur: blur(10px) saturate(1.5);
+  --glass-base: rgba(255, 255, 255, 0.46);
+  --glass-tint-a: rgba(255, 255, 255, 0.55);
+  --glass-tint-b: rgba(255, 255, 255, 0.10);
+  --glass-tint-c: rgba(255, 255, 255, 0.28);
+  --glass-highlight: rgba(255, 255, 255, 0.52);
+  --glass-bevel: rgba(255, 255, 255, 0.80);
+  --glass-border-mid: rgba(255, 255, 255, 0.62);
+  --glass-rim-top: rgba(255, 255, 255, 0.78);
+  --glass-rim-bot: rgba(0, 0, 0, 0.05);
+  --glass-shadow: 0 12px 32px rgba(0, 0, 0, 0.14), 0 2px 8px rgba(0, 0, 0, 0.07);
+  --glass-nested: rgba(255, 255, 255, 0.32);
+  --glass-nested-border: rgba(255, 255, 255, 0.58);
+  --glass-dialog-base: rgba(250, 250, 252, 0.88);
+  --glass-nav-base: rgba(255, 255, 255, 0.52);
+  --glass-nav-border: rgba(255, 255, 255, 0.68);
+  --glass-indicator-base: rgba(255, 255, 255, 0.14);
+  --glass-indicator-hi: rgba(255, 255, 255, 0.46);
+  --glass-indicator-border-top: rgba(255, 255, 255, 0.95);
+  --glass-indicator-border-mid: rgba(255, 255, 255, 0.38);
+  --glass-indicator-border-bot: rgba(255, 255, 255, 0.72);
+  --glass-indicator-rim: rgba(255, 255, 255, 0.82);
+  --glass-indicator-shadow: 0 4px 14px rgba(0, 0, 0, 0.14);
+}
+
+html.mdui-theme-dark {
+  --glass-base: rgba(11, 14, 19, 0.42);
+  --glass-tint-a: rgba(255, 255, 255, 0.105);
+  --glass-tint-b: rgba(255, 255, 255, 0.032);
+  --glass-tint-c: rgba(255, 255, 255, 0.055);
+  --glass-highlight: rgba(255, 255, 255, 0.085);
+  --glass-bevel: rgba(255, 255, 255, 0.30);
+  --glass-border-mid: rgba(255, 255, 255, 0.14);
+  --glass-rim-top: rgba(255, 255, 255, 0.20);
+  --glass-rim-bot: rgba(0, 0, 0, 0.20);
+  --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.28);
+  --glass-nested: rgba(255, 255, 255, 0.055);
+  --glass-nested-border: rgba(255, 255, 255, 0.11);
+  --glass-dialog-base: rgba(20, 22, 27, 0.84);
+  --glass-nav-base: rgba(11, 14, 19, 0.38);
+  --glass-nav-border: rgba(255, 255, 255, 0.16);
+  --glass-indicator-base: rgba(255, 255, 255, 0.03);
+  --glass-indicator-hi: rgba(255, 255, 255, 0.10);
+  --glass-indicator-border-top: rgba(255, 255, 255, 0.38);
+  --glass-indicator-border-mid: rgba(255, 255, 255, 0.07);
+  --glass-indicator-border-bot: rgba(255, 255, 255, 0.22);
+  --glass-indicator-rim: rgba(255, 255, 255, 0.24);
+  --glass-indicator-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
+}
+
+@media (prefers-color-scheme: dark) {
+  html.mdui-theme-auto {
+    --glass-base: rgba(11, 14, 19, 0.42);
+    --glass-tint-a: rgba(255, 255, 255, 0.105);
+    --glass-tint-b: rgba(255, 255, 255, 0.032);
+    --glass-tint-c: rgba(255, 255, 255, 0.055);
+    --glass-highlight: rgba(255, 255, 255, 0.085);
+    --glass-bevel: rgba(255, 255, 255, 0.30);
+    --glass-border-mid: rgba(255, 255, 255, 0.14);
+    --glass-rim-top: rgba(255, 255, 255, 0.20);
+    --glass-rim-bot: rgba(0, 0, 0, 0.20);
+    --glass-shadow: 0 14px 36px rgba(0, 0, 0, 0.44), 0 2px 8px rgba(0, 0, 0, 0.28);
+    --glass-nested: rgba(255, 255, 255, 0.055);
+    --glass-nested-border: rgba(255, 255, 255, 0.11);
+    --glass-dialog-base: rgba(20, 22, 27, 0.84);
+    --glass-nav-base: rgba(11, 14, 19, 0.38);
+    --glass-nav-border: rgba(255, 255, 255, 0.16);
+    --glass-indicator-base: rgba(255, 255, 255, 0.03);
+    --glass-indicator-hi: rgba(255, 255, 255, 0.10);
+    --glass-indicator-border-top: rgba(255, 255, 255, 0.38);
+    --glass-indicator-border-mid: rgba(255, 255, 255, 0.07);
+    --glass-indicator-border-bot: rgba(255, 255, 255, 0.22);
+    --glass-indicator-rim: rgba(255, 255, 255, 0.24);
+    --glass-indicator-shadow: 0 4px 16px rgba(0, 0, 0, 0.36);
+  }
+}
+
+/* Soft ambient colour field so the glass has something to refract */
+
+html:not([data-ui-theme="retro"]) .app-shell {
+  position: relative;
+  isolation: isolate;
+}
+
+html:not([data-ui-theme="retro"]) .app-shell::before {
+  content: "";
+  position: fixed;
+  inset: -10%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(38% 34% at 14% 10%, color-mix(in srgb, rgb(var(--mdui-color-primary)) 26%, transparent), transparent 72%),
+    radial-gradient(42% 38% at 88% 18%, color-mix(in srgb, rgb(var(--mdui-color-tertiary)) 24%, transparent), transparent 74%),
+    radial-gradient(46% 42% at 58% 96%, color-mix(in srgb, rgb(var(--mdui-color-secondary)) 22%, transparent), transparent 74%);
+  filter: blur(24px) saturate(1.15);
+}
+
+/* Glass windows (Nanaya GlassPanel: blur + vibrancy, tint, bevel, inner rim) */
+
+html:not([data-ui-theme="retro"]) .card,
+html:not([data-ui-theme="retro"]) .card.tonal,
+html:not([data-ui-theme="retro"]) .card.hero-ok,
+html:not([data-ui-theme="retro"]) .card.hero-warn,
+html:not([data-ui-theme="retro"]) .card.hero-err,
+html:not([data-ui-theme="retro"]) .card.retro-card {
+  position: relative;
+  background:
+    linear-gradient(90deg, transparent, var(--glass-bevel), transparent) top 1px center / calc(100% - 36px) 1px no-repeat,
+    radial-gradient(circle 320px at 22% 10%, var(--glass-highlight), transparent),
+    linear-gradient(150deg, color-mix(in srgb, rgb(var(--mdui-color-primary)) 13%, transparent), transparent 48%),
+    linear-gradient(135deg, var(--glass-tint-a), var(--glass-tint-b) 55%, var(--glass-tint-c)),
+    var(--glass-base);
+  border: 1px solid var(--glass-border-mid);
+  border-radius: var(--glass-radius);
+  backdrop-filter: var(--glass-blur);
+  -webkit-backdrop-filter: var(--glass-blur);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    inset 0 -1px 0 var(--glass-rim-bot),
+    var(--glass-shadow);
+}
+
+html:not([data-ui-theme="retro"]) .card.hero-ok {
+  background:
+    linear-gradient(90deg, transparent, var(--glass-bevel), transparent) top 1px center / calc(100% - 36px) 1px no-repeat,
+    radial-gradient(circle 320px at 22% 10%, var(--glass-highlight), transparent),
+    linear-gradient(150deg, color-mix(in srgb, rgb(var(--mdui-color-primary)) 26%, transparent), transparent 62%),
+    linear-gradient(135deg, var(--glass-tint-a), var(--glass-tint-b) 55%, var(--glass-tint-c)),
+    var(--glass-base);
+  border-color: color-mix(in srgb, rgb(var(--mdui-color-primary)) 34%, var(--glass-border-mid));
+}
+
+html:not([data-ui-theme="retro"]) .card.hero-warn {
+  border-color: color-mix(in srgb, var(--ph-warning) 42%, var(--glass-border-mid));
+}
+
+html:not([data-ui-theme="retro"]) .card.hero-err {
+  border-color: color-mix(in srgb, rgb(var(--mdui-color-error)) 42%, var(--glass-border-mid));
+}
+
+html:not([data-ui-theme="retro"]) .card .row {
+  border-top-color: color-mix(in srgb, rgb(var(--mdui-color-outline-variant)) 50%, transparent);
+}
+
+/* Nested glass rows inside windows */
+
+html:not([data-ui-theme="retro"]) .mod-root-card,
+html:not([data-ui-theme="retro"]) .mod-tree-item,
+html:not([data-ui-theme="retro"]) .preview-box,
+html:not([data-ui-theme="retro"]) details.fold {
+  background:
+    linear-gradient(180deg, var(--glass-highlight), transparent 46%),
+    var(--glass-nested);
+  border: 1px solid var(--glass-nested-border);
+  border-radius: var(--glass-radius-sm);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    inset 0 -1px 0 var(--glass-rim-bot);
+}
+
+html:not([data-ui-theme="retro"]) .log-box,
+html:not([data-ui-theme="retro"]) .mdui-theme-light .log-box,
+html:not([data-ui-theme="retro"]) .mdui-theme-dark .log-box {
+  background:
+    linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent) top 1px center / calc(100% - 36px) 1px no-repeat,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02) 45%, rgba(255, 255, 255, 0.04)),
+    rgba(12, 18, 14, 0.80);
+  color: #dbe6da;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  border-radius: var(--glass-radius);
+  backdrop-filter: blur(8px) saturate(1.4);
+  -webkit-backdrop-filter: blur(8px) saturate(1.4);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.28),
+    var(--glass-shadow);
+}
+
+@media (prefers-color-scheme: light) {
+  html:not([data-ui-theme="retro"]) .mdui-theme-auto .log-box {
+    background:
+      linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.22), transparent) top 1px center / calc(100% - 36px) 1px no-repeat,
+      linear-gradient(180deg, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0.02) 45%, rgba(255, 255, 255, 0.04)),
+      rgba(12, 18, 14, 0.80);
+    color: #dbe6da;
+  }
+}
+
+html:not([data-ui-theme="retro"]) mdui-dialog::part(panel) {
+  background:
+    linear-gradient(90deg, transparent, var(--glass-bevel), transparent) top 1px center / calc(100% - 36px) 1px no-repeat,
+    radial-gradient(circle 320px at 22% 10%, var(--glass-highlight), transparent),
+    linear-gradient(135deg, var(--glass-tint-a), var(--glass-tint-b) 55%, var(--glass-tint-c)),
+    var(--glass-dialog-base);
+  color: rgb(var(--mdui-color-on-surface));
+  border: 1px solid var(--glass-border-mid);
+  border-radius: var(--glass-radius);
+  backdrop-filter: blur(16px) saturate(1.5);
+  -webkit-backdrop-filter: blur(16px) saturate(1.5);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    inset 0 -1px 0 var(--glass-rim-bot),
+    0 18px 48px rgba(0, 0, 0, 0.32);
+}
+
+/* Floating bar chrome (Nanaya BottomBar glass) */
+
+html:not([data-ui-theme="retro"]) .nav-bar {
+  background:
+    linear-gradient(90deg, transparent, var(--glass-bevel), transparent) top 1px center / calc(100% - 32px) 1px no-repeat,
+    linear-gradient(180deg, rgba(255, 255, 255, 0.16), transparent 45%, rgba(255, 255, 255, 0.03)),
+    var(--glass-nav-base);
+  backdrop-filter: blur(6px) saturate(1.5);
+  -webkit-backdrop-filter: blur(6px) saturate(1.5);
+  border: 1px solid var(--glass-nav-border);
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    inset 0 -1px 0 var(--glass-rim-bot),
+    0 12px 32px rgba(0, 0, 0, 0.26);
+}
+
+html:not([data-ui-theme="retro"]) .nav-shell.floating .nav-bar {
+  box-shadow:
+    inset 0 1px 0 var(--glass-rim-top),
+    inset 0 -1px 0 var(--glass-rim-bot),
+    0 12px 32px rgba(0, 0, 0, 0.26);
+}
+
+html:not([data-ui-theme="retro"]) .nav-shell.docked .nav-bar {
+  border-bottom: none;
+}
+
+html:not([data-ui-theme="retro"]) .nav-rail {
+  background: var(--glass-base);
+  backdrop-filter: blur(12px) saturate(1.5);
+  -webkit-backdrop-filter: blur(12px) saturate(1.5);
+  border-right: 1px solid var(--glass-nested-border);
+}
+
+/* Refractive selection indicators: transparent lens, gradient rim, press stretch */
+
+html:not([data-ui-theme="retro"]) .nav-pill-bg,
+html:not([data-ui-theme="retro"]) .nav-rail-indicator,
+html:not([data-ui-theme="retro"]) .seg-pill {
+  background:
+    radial-gradient(120% 100% at 20% 0%, var(--glass-indicator-hi), transparent 62%),
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), transparent 55%, rgba(255, 255, 255, 0.04)),
+    var(--glass-indicator-base);
+  backdrop-filter: blur(5px) saturate(1.5) brightness(1.05);
+  -webkit-backdrop-filter: blur(5px) saturate(1.5) brightness(1.05);
+  border: 1px solid var(--glass-indicator-border-mid);
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--glass-indicator-rim) 24%, transparent),
+    inset 0 1px 0 var(--glass-indicator-rim),
+    inset 0 -1px 1px color-mix(in srgb, var(--glass-indicator-border-top) 55%, transparent),
+    var(--glass-indicator-shadow);
+  scale: 1 1;
+  transition:
+    scale 300ms cubic-bezier(0.22, 1.35, 0.36, 1),
+    box-shadow 220ms ease,
+    background-color 220ms ease;
+}
+
+html:not([data-ui-theme="retro"]) .nav-bar:active .nav-pill-bg,
+html:not([data-ui-theme="retro"]) .nav-bar.dragging .nav-pill-bg,
+html:not([data-ui-theme="retro"]) .seg-group:active .seg-pill,
+html:not([data-ui-theme="retro"]) .seg-group.dragging .seg-pill {
+  scale: 1.18 1;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--glass-indicator-rim) 34%, transparent),
+    inset 0 1px 0 var(--glass-indicator-border-top),
+    inset 0 -1px 2px color-mix(in srgb, var(--glass-indicator-border-top) 70%, transparent),
+    0 6px 20px rgba(0, 0, 0, 0.22);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html:not([data-ui-theme="retro"]) .nav-pill-bg,
+  html:not([data-ui-theme="retro"]) .nav-rail-indicator,
+  html:not([data-ui-theme="retro"]) .seg-pill {
+    transition: none;
+  }
+  html:not([data-ui-theme="retro"]) .nav-bar:active .nav-pill-bg,
+  html:not([data-ui-theme="retro"]) .nav-bar.dragging .nav-pill-bg,
+  html:not([data-ui-theme="retro"]) .seg-group:active .seg-pill,
+  html:not([data-ui-theme="retro"]) .seg-group.dragging .seg-pill {
+    scale: 1 1;
+  }
+}

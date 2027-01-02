@@ -5,7 +5,7 @@
 
 import { useCallback, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { DEFAULT_SEED_COLOR, getLangStrings, PALETTE_PRESETS } from '../i18n';
-import type { Lang, NavDockStyle } from '../types';
+import type { Lang, NavDockStyle, UiTheme } from '../types';
 import { MduiDialog } from './MduiControls';
 import { SegmentedControl } from './SegmentedControl';
 
@@ -14,8 +14,10 @@ interface PaletteDialogProps {
   lang: Lang;
   seedColor: string;
   navDock: NavDockStyle;
+  uiTheme: UiTheme;
   onSelectColor: (hex: string) => void;
   onSelectNavDock: (dock: NavDockStyle) => void;
+  onSelectUiTheme: (theme: UiTheme) => void;
   onClose: () => void;
 }
 
@@ -51,8 +53,10 @@ export function PaletteDialog({
   lang,
   seedColor,
   navDock,
+  uiTheme,
   onSelectColor,
   onSelectNavDock,
+  onSelectUiTheme,
   onClose
 }: PaletteDialogProps) {
   const dict = getLangStrings(lang);
@@ -373,6 +377,21 @@ export function PaletteDialog({
             { value: 'docked', label: dict.navDockDocked }
           ]}
           onChange={(next) => onSelectNavDock(next as NavDockStyle)}
+        />
+      </div>
+
+      <div className="custom-color-row" style={{ marginTop: '8px' }}>
+        <span className="row-label" style={{ fontSize: '13px' }}>
+          {dict.uiThemeLabel}
+        </span>
+        <SegmentedControl
+          ariaLabel={dict.uiThemeLabel}
+          value={uiTheme}
+          options={[
+            { value: 'glass', label: dict.uiThemeGlass },
+            { value: 'retro', label: dict.uiThemeRetro }
+          ]}
+          onChange={(next) => onSelectUiTheme(next as UiTheme)}
         />
       </div>
 

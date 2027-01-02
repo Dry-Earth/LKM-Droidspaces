@@ -16,6 +16,9 @@ import './styles/hero.css';
 import './styles/overview.css';
 import './styles/tree.css';
 import './styles/forms.css';
+import './styles/retro.css';
+import './styles/pixel-font.css';
+import './styles/glass.css';
 
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';

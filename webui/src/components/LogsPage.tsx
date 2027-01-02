@@ -7,6 +7,7 @@ import { getLangStrings } from '../i18n';
 import type { Lang, LogTabKey, StatusSnapshot } from '../types';
 import { MduiFilterChip, MduiTabs } from './MduiControls';
 import { ModuleInternals } from './ModuleInternals';
+import { RetroCactus, RetroGodzilla } from './RetroGodzilla';
 
 interface LogsPageProps {
   lang: Lang;
@@ -135,17 +136,23 @@ export function LogsPage({
 
       {logTab === 'internals' ? (
         <ModuleInternals lang={lang} snapshot={snapshot} />
+      ) : !lines.length ? (
+        <div className="card retro-card retro-surface retro-empty">
+          <div className="retro-empty-art">
+            <RetroGodzilla width={82} />
+            <RetroCactus width={28} />
+          </div>
+          <div className="retro-ground" aria-hidden="true" />
+          <div className="retro-empty-title">{dict.emptyLog}</div>
+          <div className="retro-empty-hint">{dict.emptyLogHint}</div>
+        </div>
       ) : (
         <div className="log-box">
-          {!lines.length ? (
-            dict.emptyLog
-          ) : (
-            lines.map((line, i) => (
-              <div key={i} className={lineClass(line)}>
-                {line}
-              </div>
-            ))
-          )}
+          {lines.map((line, i) => (
+            <div key={i} className={lineClass(line)}>
+              {line}
+            </div>
+          ))}
         </div>
       )}
     </>

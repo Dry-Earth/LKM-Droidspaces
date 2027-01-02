@@ -97,9 +97,9 @@
   overflow: hidden;
   border: none;
   border-radius: var(--ph-shape-full);
-  height: 40px;
-  min-width: 112px;
-  padding: 0 20px;
+  height: 34px;
+  min-width: 92px;
+  padding: 0 14px;
   background: rgb(var(--mdui-color-primary));
   color: rgb(var(--mdui-color-on-primary));
   font-size: 14px;

@@ -33,6 +33,7 @@ import { LogsPage } from './components/LogsPage';
 import { OverviewPage } from './components/OverviewPage';
 import { PaletteDialog } from './components/PaletteDialog';
 import { ParamsPage } from './components/ParamsPage';
+import { PixelWordmark, RetroCactus, RetroGodzilla } from './components/RetroGodzilla';
 import { DEFAULT_SEED_COLOR, getLangStrings, majorMinor } from './i18n';
 import type {
   Lang,
@@ -42,7 +43,8 @@ import type {
   ScenarioKey,
   StatusSnapshot,
   TabKey,
-  ThemeMode
+  ThemeMode,
+  UiTheme
 } from './types';
 import {
   effectiveMainDefaults,
@@ -99,6 +101,9 @@ export function App() {
   );
   const [navDock, setNavDock] = useState<NavDockStyle>(() =>
     readStored('phdroid_nav_dock') === 'docked' ? 'docked' : 'floating'
+  );
+  const [uiTheme, setUiTheme] = useState<UiTheme>(() =>
+    readStored('phdroid_ui_theme') === 'retro' ? 'retro' : 'glass'
   );
   const [paletteOpen, setPaletteOpen] = useState(false);
 
@@ -392,6 +397,11 @@ export function App() {
   }, [theme]);
 
   useEffect(() => {
+    document.documentElement.setAttribute('data-ui-theme', uiTheme);
+    writeStored('phdroid_ui_theme', uiTheme);
+  }, [uiTheme]);
+
+  useEffect(() => {
     setColorScheme(seedColor);
     writeStored('phdroid_seed_color', seedColor);
   }, [seedColor]);
@@ -644,7 +654,9 @@ export function App() {
       <div className="main-wrap">
         <header className="top-bar">
           <div className="top-bar-title">
-            <h1>phDroid</h1>
+            <h1 className="top-bar-brand">
+              <PixelWordmark className="ph-wordmark" height={16} />
+            </h1>
             <span className="top-bar-sub">
               {snapshot ? majorMinor(snapshot.meta.release) : '...'}
             </span>
@@ -712,8 +724,23 @@ export function App() {
           </div>
         </header>
 
-        <div className="pager-viewport">
-          <div ref={pagerTrackRef} className="pager-track">
+        {!snapshot ? (
+          <div className="pager-viewport">
+            <div className="content">
+              <div className="card retro-card retro-surface retro-status retro-loading">
+                <div className="retro-status-art">
+                  <RetroGodzilla width={96} running />
+                  <RetroCactus width={30} />
+                </div>
+                <div className="retro-ground" aria-hidden="true" />
+                <div className="retro-empty-title">{dict.loadingTitle}</div>
+                <div className="retro-empty-hint">{dict.loadingHint}</div>
+              </div>
+            </div>
+          </div>
+        ) : (
+          <div className="pager-viewport">
+            <div ref={pagerTrackRef} className="pager-track">
             <section className="pager-slide" aria-hidden={tab !== 'overview'}>
               <div className="content">
                 {snapshot && (
@@ -785,6 +812,7 @@ export function App() {
             </section>
           </div>
         </div>
+        )}
       </div>
 
       <div className={`nav-shell ${navDock}`}>
@@ -830,8 +858,10 @@ export function App() {
         lang={lang}
         seedColor={seedColor}
         navDock={navDock}
+        uiTheme={uiTheme}
         onSelectColor={setSeedColor}
         onSelectNavDock={setNavDock}
+        onSelectUiTheme={setUiTheme}
         onClose={() => setPaletteOpen(false)}
       />
     </div>
