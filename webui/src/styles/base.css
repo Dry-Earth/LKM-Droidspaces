@@ -8,6 +8,7 @@
   --ph-shape-full: 9999px;
   --ph-rail-width: 80px;
   --ph-nav-bar-height: 84px;
+  --ph-font-display: "Segoe UI Variable Display", "SF Pro Display", "MiSans", "HarmonyOS Sans SC", "Segoe UI", Roboto, system-ui, sans-serif;
 }
 
 .mdui-theme-dark {
@@ -90,13 +91,24 @@ html.mdui-theme-dark body {
 
 .top-bar-title h1 {
   margin: 0;
-  font-size: 21px;
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  width: fit-content;
+  font-family: var(--ph-font-display);
+  font-size: 18px;
+  font-weight: 700;
+  line-height: 1.2;
+  letter-spacing: -0.025em;
+  background: linear-gradient(
+    120deg,
+    rgb(var(--mdui-color-primary)) 0%,
+    color-mix(in srgb, rgb(var(--mdui-color-primary)) 55%, rgb(var(--mdui-color-tertiary))) 100%
+  );
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
 }
 
 .top-bar-sub {
-  font-size: 12px;
+  font-size: 11px;
   color: rgb(var(--mdui-color-on-surface-variant));
   white-space: nowrap;
   overflow: hidden;
