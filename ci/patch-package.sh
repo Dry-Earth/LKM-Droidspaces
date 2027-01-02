@@ -8,7 +8,7 @@ SAFE=${SAFE_MODE:-false}
 KMI=${KMI:-android15-6.6}
 TAG=${VERSION_TAG:-hummer}
 MOD_NAME=${MODULE_NAME:-phDroid hummer (LineageOS 24)}
-MOD_DESC=${MODULE_DESC:-phDroid for OnePlus Ace 5 Pro (hummer) / LineageOS 24 / 6.6.144. Upstream 87691b3a (v2.1.0, module registry/guard), exact KDIR + stock clang r596125. 默认不自动加载；先手动 load 验证。}
+MOD_DESC=${MODULE_DESC:-phDroid for OnePlus Ace 5 Pro (hummer) / LineageOS 24 / 6.6.144. Upstream ecff568 (v2.1.3, MTK alias-write fix), exact KDIR + stock clang r596125. 默认不自动加载；先手动 load 验证。}
 
 # droid_lkm_misc is only built when the kernel gate allows it; do not name a
 # module that is not in the package.
@@ -51,8 +51,8 @@ EOF
 sed -i \
   -e 's/^id=.*/id=phdroid/' \
   -e "s|^name=.*|name=${MOD_NAME}|" \
-  -e "s/^version=.*/version=v2.1.0-${TAG}${suffix}/" \
-  -e 's/^versionCode=.*/versionCode=12/' \
+  -e "s/^version=.*/version=v2.1.3-${TAG}${suffix}/" \
+  -e 's/^versionCode=.*/versionCode=15/' \
   -e 's/^author=.*/author=Dere3046 XiYueSauce/' \
   -e "s|^description=.*|description=${MOD_DESC}|" \
   module/module.prop

@@ -32,7 +32,7 @@ grep -m1 UTS_RELEASE "$KDIR/include/generated/utsrelease.h"
 cd "$ROOT"
 
 echo "==> fetch deps"
-mkdir -p deps .sdk/builtin/vendorcompat/lib
+mkdir -p deps .sdk/builtin/vendorcompat/lib .sdk/builtin/kmiguard/lib
 fetch() {
   name=$1
   rev=$2
@@ -45,16 +45,21 @@ fetch() {
 while read -r name rev; do
   case "$name" in ""|"#"*) continue ;; esac
   [ "$name" = "vendorcompat" ] && continue
+  [ "$name" = "kmiguard" ] && continue
   [ -n "$rev" ] || continue
   fetch "$name" "$rev"
 done < "$ROOT"/deps.lst
 
-# vendorcompat comes from the KMSDK revision pinned in .sdk-version
+# vendorcompat and kmiguard come from the KMSDK revision pinned in .sdk-version
 SDKREV=$(cat "$ROOT"/.sdk-version)
 vc="https://raw.githubusercontent.com/Dere3046/KMSDK/$SDKREV/builtin/vendorcompat"
 curl -fsSL "$vc/deps.mk" -o .sdk/builtin/vendorcompat/deps.mk
 curl -fsSL "$vc/lib/vendorcompat.c" -o .sdk/builtin/vendorcompat/lib/vendorcompat.c
 curl -fsSL "$vc/lib/vendorcompat.h" -o .sdk/builtin/vendorcompat/lib/vendorcompat.h
+kg="https://raw.githubusercontent.com/Dere3046/KMSDK/$SDKREV/builtin/kmiguard"
+curl -fsSL "$kg/deps.mk" -o .sdk/builtin/kmiguard/deps.mk
+curl -fsSL "$kg/lib/kmiguard.c" -o .sdk/builtin/kmiguard/lib/kmiguard.c
+curl -fsSL "$kg/lib/kmiguard.h" -o .sdk/builtin/kmiguard/lib/kmiguard.h
 echo "==> build LKM (native=$NATIVE) against $KDIR"
 ccache_arg=()
 if command -v ccache >/dev/null 2>&1; then
